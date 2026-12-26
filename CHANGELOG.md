@@ -1,0 +1,18 @@
+# Changelog
+
+## v0.1.0 — First public release / 首次公开发布
+
+Independent Windows CLI for unified Affinity by Canva, with selected Affinity 2 companion workflows.
+
+- Windows MSIX discovery for unified, Photo 2, Designer 2 and Publisher 2; JSON, help/describe/capabilities, explicit plan/apply approval.
+- SVG preflight and palette generation, fixed SDK script source.
+- Real local unified MCP handshake and 11-tool catalog; owner-bound loopback, strict schema gates and duplicate SSE media header repair.
+- Experimental fixed native SDK document/selection/layer inspections, alignment, rename/visibility, solid fill, restricted text, save-copy and bounded PNG export. Native document-action and rendered-pixel acceptance remain pending.
+- Preview/approved normal Windows launch/open; unified launch and disposable SVG observed, not universal verified load.
+- V2 interchange preflight and Photo 2 manual batch plan/check, not V2 native rendering.
+- Final candidate: 200/200 independent regression checks, zero skipped (51 core, 38 MCP, 39 selection, 46 workflow, 26 V2).
+- Source separated from local development and personal data. No official SDK archive, personal assets, credentials, generated binaries or logs are tracked.
+
+新版统一 Affinity 优先、Affinity 2 向下兼容。已验证真实 MCP 协议与目录（11 工具），固定 SDK 读改存导出仍为合成测试、需要真正宿主验收。无已验证的全原生 headless 渲染。Windows 在根目录构建 affinity.exe，Node 仅用于测试。
+
+Independent, unofficial project; no additional license grant has been made.

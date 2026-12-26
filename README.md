@@ -1,1 +1,131 @@
-# affinity-creative-cli
+# Affinity Creative CLI · Windows · v0.1.0
+
+为 **Affinity by Canva（新版统一 Affinity）** 设计的独立 Windows 命令行工具，兼容 Affinity 2 Photo / Designer / Publisher 的产品识别、文件预检、启动/打开与部分工作流。默认使用新版统一 Affinity。CLI 提供 JSON、显式预览和计划哈希批准；不是 Canva、Serif 或 Affinity 官方 CLI。
+
+[English README](README.en.md) · [开发交接](HANDOFF.md) · [目录及隐私边界](PROJECT-LAYOUT.md) · [版本说明](CHANGELOG.md)
+
+## 当前状态与功能边界
+
+**首发 v0.1.0** 汇集之前的开发阶段全部功能，不是功能回退。已实机核验新版 Windows Affinity 可响应正常启动，合成 SVG 已在宿主中显示；官方本地 MCP 完成协议协商（2025-11-25）与 11 项工具目录读取，并核验固定 SDK 两个参数结构。**尚未完成真实宿主的 SDK 读文档、编辑、另存、重新打开及原生 PNG 像素验收。** 下列固定 SDK 操作是官方 SDK 签名与独立合成测试验证的实验性功能。Affinity 2 原生 SDK、静默渲染尚未验证。
+
+| 功能 | 新版统一 Affinity | Affinity 2 |
+|---|---|---|
+| doctor / capabilities / describe / help | 本机当前用户 MSIX 注册及命令证据 | Photo、Designer、Publisher 分别识别 |
+| inspect / palette | 安全 SVG 元数据预检、标准 SVG 色板生成，无宿主 | 同左，不是原厂渲染 |
+| launch / open | 显式批准 Windows 正常启动/打开，提交不等于完成 | 注册/计划；实机 V2 打开尚待验收 |
+| script --recipe audit / align-x | 生成受审固定 SDK JS，用户在宿主运行 | 不支持新版 SDK |
+| mcp-status / mcp-tools / sdk-reference | 本机监听与目录；真实连接/目录已验证 | 不支持 |
+| doc inspect / selection inspect / selection align-x | 实验性固定 SDK，宿主运行、明确目标和审批 | 不支持 |
+| layers inspect / layer rename / layer visibility / shape fill / text replace | 实验性图层、形状、严格限定的简单文字操作 | 不支持 |
+| doc save-copy / doc export-png | 实验性另存和单画布输出；需宿主及正常文件权限 | 不支持 |
+| v2 batch-plan / batch-check / interchange-check | 不适用 | Photo 2 官方手工批处理配套与三产品文件预检 |
+
+软件版本号是兼容性参考，不是全局硬性门槛；运行时核验实际产品与接口，不支持的命令单独报错。仅覆盖当前 Windows 用户的 MSIX 安装，未验证 MSI/EXE 安装、macOS 或 iPad。不存在已验证的完全无宿主原生渲染后端。
+
+## 构建、帮助与无宿主操作
+
+Windows PowerShell，系统内置 .NET Framework C# 编译器；运行无需第三方运行时。Node.js 仅用于独立测试。克隆源码后进入项目根目录：
+
+~~~powershell
+.\build.ps1
+New-Item -ItemType Directory -Force .\.local\output | Out-Null
+.\affinity.exe help
+.\affinity.exe doctor
+.\affinity.exe capabilities --product unified
+.\affinity.exe describe doc save-copy
+.\affinity.exe palette --colors '264653,2A9D8F,E9C46A' --workspace .\.local\output --out sheet.svg
+~~~
+
+生成文件的操作默认预览，核对目标、操作和返回的 planHash 后再重复同一命令，加上 --apply --approve HASH_PREFIX（至少 12 位实际哈希）。新建输出，不覆盖、拒绝不安全路径。哈希不是身份认证或授权凭据。示例：
+
+~~~powershell
+.\affinity.exe palette --colors '264653,2A9D8F,E9C46A' --workspace .\.local\output --out sheet.svg --apply --approve HASH_PREFIX
+.\affinity.exe inspect --file .\.local\output\sheet.svg
+.\affinity.exe script --recipe audit --workspace .\.local\output --out audit.js
+.\affinity.exe script --recipe align-x --workspace .\.local\output --out align.js
+~~~
+
+SVG 是标准可编辑格式，不是 Affinity 原厂色板/渲染。预检不执行 XML 脚本或加载外部资源。生成 JS 需在正常启用相应脚本功能的新版宿主 Script Editor 中审核后使用，切勿双击执行。
+
+~~~powershell
+.\affinity.exe open --product unified --file .\.local\output\sheet.svg
+# 核对计划后再使用 --desktop --apply --approve HASH_PREFIX
+~~~
+
+launch / open 默认预览；只有显式 --desktop 和该计划批准才提交正常 Windows 应用调用。支持 photo2、designer2、publisher2。--method launch-argument|file-contract 可选；默认根据公开注册清单在预览前选择，修改方式需新批准。有提交不代表已打开/渲染，不自动回退或重试。
+
+## 新版本地 MCP 与固定 SDK
+
+先由用户在 Affinity “编辑 → 设置 → 模型上下文协议” 正常启用主开关；保持不必要的网络、AI、脚本库、提示记录及共享权限关闭。CLI 不更改权限、登录或设置，无需另外安装 Claude。宿主须运行；MCP 并不意味着完全 headless。允许默认 IPv6/IPv4 6767 的明确数字回环地址 /sse，端点须由 Windows 验证为当前用户统一 Affinity MSIX 进程；不扫描端口、不连接远端、不跟随重定向、不绕过授权。
+
+~~~powershell
+.\affinity.exe mcp-status
+.\affinity.exe mcp-tools
+.\affinity.exe sdk-reference
+.\affinity.exe mcp-tools --connect
+.\affinity.exe mcp-tools --connect --schema execute_script
+~~~
+
+无 --connect 不发 HTTP。目录命令仅 initialize / notifications/initialized / tools/list；参数结构是元数据，不是执行授权。--headless 禁止宿主连接。首次试用固定 SDK 命令请仅使用可丢弃合成文档；通过正常 UI 另存为本机 .af 并切至该文档：
+
+~~~powershell
+$doc = (Resolve-Path .\.local\output\disposable.af).Path
+.\affinity.exe doc inspect --document $doc --connect
+.\affinity.exe selection inspect --document $doc --connect
+.\affinity.exe selection align-x --document $doc --connect
+.\affinity.exe layers inspect --document $doc --connect
+.\affinity.exe layer rename --document $doc --node 0/0 --name "Title" --connect
+.\affinity.exe layer visibility --document $doc --node 0/0 --visible false --connect
+.\affinity.exe shape fill --document $doc --node 0/0 --color 3366CC --connect
+.\affinity.exe text replace --document $doc --node 0/1 --text "New title" --connect
+~~~
+
+须使用实际 layers inspect 的节点路径，不猜测。所有修改单独预览、批准，要求显式当前已保存本地 .af、无歧义目标、干净可写文档、未锁定可编辑节点；对齐仅针对 2–32 个同级独立形状，仅改变 X 中心。形状仅已存在实色填充；文字限单行、单一 glyph/run 与 paragraph/run、未链接的普通全 story 字符，复杂/富文本拒绝；并不保证视觉或完整格式保留。独立修改只在内存中，不自动保存。明确 --include-unsaved 才将全部当前未保存工作另存到全新路径。
+
+~~~powershell
+$io = (Resolve-Path .\.local\output).Path
+.\affinity.exe doc save-copy --document $doc --workspace $io --out 'save-01/copy.af' --include-unsaved --connect
+# 核对后以该命令自己的 --apply --approve HASH_PREFIX 执行。
+$copy = Join-Path $io 'save-01/copy.af'
+.\affinity.exe doc export-png --document $copy --workspace $io --out 'export-01/result.png' --connect
+# 导出也需单独的计划批准。
+~~~
+
+Save As 会改变当前文档路径为新副本，原文件字节保持不变；需要宿主正常文件访问授权，禁止擅自开启。输出只允许全新目录和文件。PNG 限干净保存的单一画布（无画板，最长边 4096，实际可用 PNG preset），校验 CRC、deflate、Adler-32 和扫描线结构，不等同于原生视觉正确或真实渲染已验。若 delivered=true 但结果不确定，检查独立文档后再决定，不自动重放。
+
+## Affinity 2 配套流程
+
+~~~powershell
+.\affinity.exe v2 interchange-check --product designer2 --file design.svg
+.\affinity.exe v2 interchange-check --product publisher2 --file image.png
+~~~
+
+Photo 2 官方 File → New Batch Job 手工工作流可用 CLI 配套。显式清单（不自动扫描目录）：
+
+~~~json
+{"inputs":["photo-a.jpg","photo-b.png"]}
+~~~
+
+~~~powershell
+.\affinity.exe v2 batch-plan --product photo2 --manifest inputs.json --workspace $io --out-dir batch-01 --plan-out batch-plan.json
+# 核对计划，重复加 --apply --approve HASH_PREFIX。
+# 用户使用 Photo 2 批处理界面原尺寸导出 PNG，不使用宏。
+.\affinity.exe v2 batch-check --product photo2 --plan (Join-Path $io 'batch-plan.json')
+~~~
+
+CLI 负责源哈希、路径冲突、输出存在/多余/缺失与 PNG 结构验证，不替代 V2 的原生渲染或操作鼠标。
+
+## 测试与注意事项
+
+~~~powershell
+.\tests\test.ps1
+.\tests\mcp-test.ps1
+.\tests\native-test.ps1
+.\tests\workflow-test.ps1
+.\tests\v2-test.ps1
+.\review-publication.ps1
+~~~
+
+首发候选 200/200 项回归测试通过，0 跳过（核心 51、MCP 38、选择 39、工作流 46、V2 26）。所有测试均用独立合成数据，运行时不会启动 Affinity 或操作用户图像；测试 Node 模拟服务器与生产 CLI 严格分离。成功/预览退出码 0，非法/阻断 2，运行故障或不确定交付 1。JSON 结果在 stdout、错误在 stderr。开发与真实验证范围见 HANDOFF.md。
+
+源代码不含官方 SDK 归档、第三方软件、个人素材或凭据。Affinity / Canva / Serif 为各自权利人的商标；本工具不代表、不隶属、不获得其官方背书。本仓库未添加再分发许可证；公开可见不意味着授予额外使用或分发许可。
