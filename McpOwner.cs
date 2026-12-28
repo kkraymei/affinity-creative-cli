@@ -71,6 +71,10 @@ internal static class McpOwner {
         }catch{return false;}
         finally{if(token!=IntPtr.Zero)CloseHandle(token);CloseHandle(process);}
     }
+    // Only a positive installed-package lookup is reused within this short-lived process.
+    // Listener address, port, PID, live package identity and user token are still read on every check.
+    static bool unifiedRegistered;
+    static bool Registered(){return unifiedRegistered||(unifiedRegistered=Product.Discover().Any(p=>p.id=="unified"&&p.registered));}
     internal static McpListener Inspect(Uri u){
         var ipv6=u.HostNameType==UriHostNameType.IPv6;
         var result=new McpListener{endpoint=u.OriginalString,state="not_listening"};
@@ -82,8 +86,7 @@ internal static class McpOwner {
         if(local.Length==0)return result;
         if(local.Length!=1){result.state="ambiguous_listener";return result;}
         // Windows MSIX identity and user token must match, independently of an HTTP service name.
-        var registered=Product.Discover().Any(p=>p.id=="unified"&&p.registered);
-        if(!registered||!AffinityProcess(local[0].pid)){result.state="not_affinity_listener";return result;}
+        if(!Registered()||!AffinityProcess(local[0].pid)){result.state="not_affinity_listener";return result;}
         result.pid=local[0].pid;result.state="affinity_listener";return result;
     }
     internal static McpListener[] Discover(string explicitUrl){

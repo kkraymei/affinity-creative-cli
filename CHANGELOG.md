@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.0 — Windows performance update / Windows 性能改进
+
+- Faster local MCP requests: fixed POSTs no longer wait for an interim 100 Continue; the fixture now rejects an Expect header.
+- Faster file digests through the Windows CNG SHA-256 implementation; unchanged SHA-256 and approval hash semantics, tested at empty and buffer-boundary sizes.
+- The installed-package lookup is reused within one process. Listener, PID, package identity and user token checks still run every time.
+- The stable release name/version is 1.0.0; native fixed SDK and V2 host workflows remain experimental or manual as before. Prior live MCP handshake and catalog evidence is not native document/render acceptance.
+- 207/207 independent regression checks passed, zero skipped (58 core, 38 MCP, 39 selection, 46 workflow, 26 V2). No host launched during release validation.
+- Independent source, reproducible synthetic tests and public verification only; private development records excluded.
+
 ## v0.1.0 — First public release / 首次公开发布
 
 Independent Windows CLI for unified Affinity by Canva, with selected Affinity 2 companion workflows.

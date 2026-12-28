@@ -16,6 +16,7 @@ const srv=http.createServer((req,res)=>{
     res.write('event: endpoint\ndata: '+endpoint+'\n\n');return;
   }
   if(req.method!=='POST'||req.url!=='/messages?session='+nonce||!sse)return res.writeHead(404).end();
+  if(req.headers.expect)return res.writeHead(417).end();
   let body='';req.on('data',chunk=>{body+=chunk;if(body.length>65536)req.destroy()});
   req.on('end',()=>{
     let j;try{j=JSON.parse(body)}catch{return res.writeHead(400).end();}

@@ -23,6 +23,16 @@ function Call([string[]]$arguments,[int]$expected=0){
   if($out.Result.Trim()){throw "Unexpected error stdout: $($out.Result)"};return ($err.Result|ConvertFrom-Json)
 }
 Check 'help lists entry points' ((Call @('help')).usage.Count -ge 6)
+Check 'release version' ((Call @('help')).version -eq '1.0.0')
+# Exercise the stream SHA-256 change through the actual CLI (opaque synthetic .af files only).
+foreach($size in @(0,1,81919,81920,81921,163841)){
+  $bytes=[byte[]]::new($size);([Random]::new(1234)).NextBytes($bytes)
+  $leaf='digest-'+$size+'.af';[IO.File]::WriteAllBytes((Join-Path $work $leaf),$bytes)
+  $reference=[Security.Cryptography.SHA256Managed]::new()
+  try{$expected=[BitConverter]::ToString($reference.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()}finally{$reference.Dispose()}
+  $actual=Call @('inspect','--file',$leaf)
+  Check ('CNG SHA-256 same as managed reference, bytes '+$size) ($actual.bytes -eq $size -and $actual.sha256 -ceq $expected)
+}
 $doc=Call @('doctor','--json');Check 'known identities, no host contact' ($doc.products.Count -eq 4 -and !$doc.hostContacted)
 $cap=Call @('capabilities');Check 'unified first and SDK prep supported' ($cap.products[0].product -eq 'unified' -and $cap.products[0].sdk.prepare -and !$cap.products[0].sdk.cliExecutes)
 Check 'V2 no SDK prep' (!($cap.products|Where-Object {$_.product -ne 'unified' -and $_.sdk.prepare}))

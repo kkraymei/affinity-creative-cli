@@ -75,7 +75,9 @@ internal static class McpWire {
         var q=(HttpWebRequest)WebRequest.Create(u);
         q.Method=method;q.AllowAutoRedirect=false;q.Proxy=null;q.UseDefaultCredentials=false;q.Credentials=null;q.PreAuthenticate=false;
         q.Timeout=Math.Max(1,ms);q.ReadWriteTimeout=Math.Max(1,ms);q.AutomaticDecompression=DecompressionMethods.None;
-        q.MaximumResponseHeadersLength=16;q.UserAgent="AffinityCreativeCLI-Local/0.1.0";
+        q.MaximumResponseHeadersLength=16;q.UserAgent="AffinityCreativeCLI-Local/1.0.0";
+        // Fixed small local POSTs: do not wait for an interim 100 Continue (up to 350 ms per process if the host omits it).
+        q.ServicePoint.Expect100Continue=false;
         return q;
     }
     sealed class Session {
@@ -153,7 +155,7 @@ internal static class McpWire {
             var e=Event();
             if(e.Item1!="endpoint")throw Bad("SSE endpoint event missing.");
             post=SessionEndpoint(sse,e.Item2);
-            var init=Rpc("initialize",new {protocolVersion=Protocol,capabilities=new Dictionary<string,object>(),clientInfo=new {name="affinity-cli",version="0.1.0"}});
+            var init=Rpc("initialize",new {protocolVersion=Protocol,capabilities=new Dictionary<string,object>(),clientInfo=new {name="affinity-cli",version="1.0.0"}});
             string version=Str(init,"protocolVersion");if(!Versions.Contains(version))throw App.Fail("mcp_version_unsupported","Unrecognised negotiated MCP protocol version.");
             var server=Obj(Field(init,"serverInfo"));var name=Str(server,"name");
             if(name==null||name.Length>128||!Regex.IsMatch(name,@"(^|[^A-Za-z])affinity([^A-Za-z]|$)",RegexOptions.IgnoreCase))

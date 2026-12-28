@@ -19,8 +19,8 @@
 !/README.md
 !/README.en.md
 !/PROJECT-LAYOUT.md
-!/HANDOFF.md
-!/HANDOFF-HISTORY.md
+!/VERIFICATION.md
+# Internal handoff notes are not public release files.
 !/CHANGELOG.md
 !/tests/
 /tests/*

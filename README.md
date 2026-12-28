@@ -1,12 +1,12 @@
-# Affinity Creative CLI · Windows · v0.1.0
+# Affinity Creative CLI · Windows · v1.0.0
 
 为 **Affinity by Canva（新版统一 Affinity）** 设计的独立 Windows 命令行工具，兼容 Affinity 2 Photo / Designer / Publisher 的产品识别、文件预检、启动/打开与部分工作流。默认使用新版统一 Affinity。CLI 提供 JSON、显式预览和计划哈希批准；不是 Canva、Serif 或 Affinity 官方 CLI。
 
-[English README](README.en.md) · [开发交接](HANDOFF.md) · [目录及隐私边界](PROJECT-LAYOUT.md) · [版本说明](CHANGELOG.md)
+[English README](README.en.md) · [技术验证](VERIFICATION.md) · [目录及隐私边界](PROJECT-LAYOUT.md) · [版本说明](CHANGELOG.md)
 
 ## 当前状态与功能边界
 
-**首发 v0.1.0** 汇集之前的开发阶段全部功能，不是功能回退。已实机核验新版 Windows Affinity 可响应正常启动，合成 SVG 已在宿主中显示；官方本地 MCP 完成协议协商（2025-11-25）与 11 项工具目录读取，并核验固定 SDK 两个参数结构。**尚未完成真实宿主的 SDK 读文档、编辑、另存、重新打开及原生 PNG 像素验收。** 下列固定 SDK 操作是官方 SDK 签名与独立合成测试验证的实验性功能。Affinity 2 原生 SDK、静默渲染尚未验证。
+**v1.0.0** 保留 v0.1.0 功能并改进本地 MCP 延迟、进程内安装信息查询和文件 SHA-256 性能；不改变审批哈希或宿主权限边界。已实机核验新版 Windows Affinity 可响应正常启动，合成 SVG 已在宿主中显示；官方本地 MCP 完成协议协商（2025-11-25）与 11 项工具目录读取，并核验固定 SDK 两个参数结构。**尚未完成真实宿主的 SDK 读文档、编辑、另存、重新打开及原生 PNG 像素验收。** 下列固定 SDK 操作是官方 SDK 签名与独立合成测试验证的实验性功能。Affinity 2 原生 SDK、静默渲染尚未验证。
 
 | 功能 | 新版统一 Affinity | Affinity 2 |
 |---|---|---|
@@ -126,6 +126,6 @@ CLI 负责源哈希、路径冲突、输出存在/多余/缺失与 PNG 结构验
 .\review-publication.ps1
 ~~~
 
-首发候选 200/200 项回归测试通过，0 跳过（核心 51、MCP 38、选择 39、工作流 46、V2 26）。所有测试均用独立合成数据，运行时不会启动 Affinity 或操作用户图像；测试 Node 模拟服务器与生产 CLI 严格分离。成功/预览退出码 0，非法/阻断 2，运行故障或不确定交付 1。JSON 结果在 stdout、错误在 stderr。开发与真实验证范围见 HANDOFF.md。
+本版 207/207 项独立回归通过，0 跳过（核心 58、MCP 38、选择 39、工作流 46、V2 26）。详见 [技术验证](VERIFICATION.md)。所有测试均用独立合成数据，运行时不会启动 Affinity 或操作用户图像；测试 Node 模拟服务器与生产 CLI 严格分离。成功/预览退出码 0，非法/阻断 2，运行故障或不确定交付 1。JSON 结果在 stdout、错误在 stderr。开发与真实验证范围见 VERIFICATION.md。
 
 源代码不含官方 SDK 归档、第三方软件、个人素材或凭据。Affinity / Canva / Serif 为各自权利人的商标；本工具不代表、不隶属、不获得其官方背书。本仓库未添加再分发许可证；公开可见不意味着授予额外使用或分发许可。

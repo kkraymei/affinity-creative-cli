@@ -7,8 +7,16 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 internal static class SafeIO{
     public static readonly UTF8Encoding Utf=new UTF8Encoding(false,true);
-    public static string Digest(Stream f){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(f)).Replace("-","").ToLowerInvariant();}
-    public static string Digest(byte[] b){using(var f=new MemoryStream(b))return Digest(f);}
+    static string Hex(byte[] h){return BitConverter.ToString(h).Replace("-","").ToLowerInvariant();}
+    // Windows CNG implementation: same SHA-256 digest as the managed class, several times faster on large files.
+    public static string Digest(Stream f){
+        using(var h=new SHA256Cng()){
+            var buffer=new byte[80*1024];int n;
+            while((n=f.Read(buffer,0,buffer.Length))>0)h.TransformBlock(buffer,0,n,null,0);
+            h.TransformFinalBlock(buffer,0,0);return Hex(h.Hash);
+        }
+    }
+    public static string Digest(byte[] b){using(var h=new SHA256Cng())return Hex(h.ComputeHash(b));}
     public static string HashFile(string p){using(var f=File.OpenRead(p))return Digest(f);}
     public static string Plan(params string[] args){return Digest(Utf.GetBytes(new JavaScriptSerializer().Serialize(args)));}
     public static string Local(string input){
