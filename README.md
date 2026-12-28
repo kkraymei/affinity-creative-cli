@@ -1,4 +1,4 @@
-# Affinity Creative CLI · Windows · v1.0.0
+# Affinity Creative CLI · Windows · v1.1.0
 
 为 **Affinity by Canva（新版统一 Affinity）** 设计的独立 Windows 命令行工具，兼容 Affinity 2 Photo / Designer / Publisher 的产品识别、文件预检、启动/打开与部分工作流。默认使用新版统一 Affinity。CLI 提供 JSON、显式预览和计划哈希批准；不是 Canva、Serif 或 Affinity 官方 CLI。
 
@@ -6,7 +6,7 @@
 
 ## 当前状态与功能边界
 
-**v1.0.0** 保留 v0.1.0 功能并改进本地 MCP 延迟、进程内安装信息查询和文件 SHA-256 性能；不改变审批哈希或宿主权限边界。已实机核验新版 Windows Affinity 可响应正常启动，合成 SVG 已在宿主中显示；官方本地 MCP 完成协议协商（2025-11-25）与 11 项工具目录读取，并核验固定 SDK 两个参数结构。**尚未完成真实宿主的 SDK 读文档、编辑、另存、重新打开及原生 PNG 像素验收。** 下列固定 SDK 操作是官方 SDK 签名与独立合成测试验证的实验性功能。Affinity 2 原生 SDK、静默渲染尚未验证。
+**v1.1.0** 新增 doc render（把一个画布渲染成 JPEG），并在 Affinity 拒绝访问文件时给出明确错误；不改变审批哈希或宿主权限边界。已实机核验新版 Windows Affinity 可响应正常启动，合成 SVG 已在宿主中显示；官方本地 MCP 完成协议协商（2025-11-25）与 11 项工具目录读取，并核验固定 SDK 两个参数结构。在真实宿主的一次性合成文档上，已验收读取文档与图层、一次批准的图层改名、一步撤销，以及一次 doc render（抽样像素正确，文档未改动）。**另存、重新打开、原生 PNG 导出、文字替换和其他编辑尚未完成真实宿主验收。** 下列固定 SDK 操作是官方 SDK 签名与独立合成测试验证的实验性功能。Affinity 2 原生 SDK、静默渲染尚未验证。
 
 | 功能 | 新版统一 Affinity | Affinity 2 |
 |---|---|---|
@@ -18,6 +18,7 @@
 | doc inspect / selection inspect / selection align-x | 实验性固定 SDK，宿主运行、明确目标和审批 | 不支持 |
 | layers inspect / layer rename / layer visibility / shape fill / text replace | 实验性图层、形状、严格限定的简单文字操作 | 不支持 |
 | doc save-copy / doc export-png | 实验性另存和单画布输出；需宿主及正常文件权限 | 不支持 |
+| doc render | 实验性渲染一个画布为 JPEG；需宿主，由 CLI 写文件，不需要 Affinity 的文件权限 | 不支持 |
 | v2 batch-plan / batch-check / interchange-check | 不适用 | Photo 2 官方手工批处理配套与三产品文件预检 |
 
 软件版本号是兼容性参考，不是全局硬性门槛；运行时核验实际产品与接口，不支持的命令单独报错。仅覆盖当前 Windows 用户的 MSIX 安装，未验证 MSI/EXE 安装、macOS 或 iPad。不存在已验证的完全无宿主原生渲染后端。
@@ -91,7 +92,16 @@ $copy = Join-Path $io 'save-01/copy.af'
 # 导出也需单独的计划批准。
 ~~~
 
-Save As 会改变当前文档路径为新副本，原文件字节保持不变；需要宿主正常文件访问授权，禁止擅自开启。输出只允许全新目录和文件。PNG 限干净保存的单一画布（无画板，最长边 4096，实际可用 PNG preset），校验 CRC、deflate、Adler-32 和扫描线结构，不等同于原生视觉正确或真实渲染已验。若 delivered=true 但结果不确定，检查独立文档后再决定，不自动重放。
+Save As 会改变当前文档路径为新副本，原文件字节保持不变；需要宿主正常文件访问授权，禁止擅自开启。Affinity 的 MCP 设置只提供“访问桌面上的文件”这一项，因此 --workspace 应选桌面上的文件夹；其他位置会报 native_permission_denied。输出只允许全新目录和文件。PNG 限干净保存的单一画布（无画板，最长边 4096，实际可用 PNG preset），校验 CRC、deflate、Adler-32 和扫描线结构，不等同于原生视觉正确或真实渲染已验。若 delivered=true 但结果不确定，检查独立文档后再决定，不自动重放。
+
+## 渲染图片
+
+~~~powershell
+.\affinity.exe doc render --document $doc --out 'render-01/result.jpg' --connect
+# 核对后以同一命令加 --apply --approve HASH_PREFIX 执行。
+~~~
+
+Affinity 用自带的 render_spread 渲染，CLI 检查后写入全新文件夹，因此不需要“访问桌面上的文件”权限。不写 --workspace 时存到 Windows 的“图片”文件夹，写了就以它为准；--spread 选择画布，从 0 开始。可以渲染未保存的修改，不改动文档；渲染期间文档有变化则不写文件。结果是有损 JPEG，尺寸由 Affinity 决定，适合预览和核对，不能代替 doc export-png 的正式导出。
 
 ## Affinity 2 配套流程
 
@@ -126,6 +136,6 @@ CLI 负责源哈希、路径冲突、输出存在/多余/缺失与 PNG 结构验
 .\review-publication.ps1
 ~~~
 
-本版 207/207 项独立回归通过，0 跳过（核心 58、MCP 38、选择 39、工作流 46、V2 26）。详见 [技术验证](VERIFICATION.md)。所有测试均用独立合成数据，运行时不会启动 Affinity 或操作用户图像；测试 Node 模拟服务器与生产 CLI 严格分离。成功/预览退出码 0，非法/阻断 2，运行故障或不确定交付 1。JSON 结果在 stdout、错误在 stderr。开发与真实验证范围见 VERIFICATION.md。
+本版 237/237 项独立回归通过，0 跳过（核心 58、MCP 38、选择 39、工作流 76、V2 26）。详见 [技术验证](VERIFICATION.md)。所有测试均用独立合成数据，运行时不会启动 Affinity 或操作用户图像；测试 Node 模拟服务器与生产 CLI 严格分离。成功/预览退出码 0，非法/阻断 2，运行故障或不确定交付 1。JSON 结果在 stdout、错误在 stderr。开发与真实验证范围见 VERIFICATION.md。
 
 源代码不含官方 SDK 归档、第三方软件、个人素材或凭据。Affinity / Canva / Serif 为各自权利人的商标；本工具不代表、不隶属、不获得其官方背书。本仓库未添加再分发许可证；公开可见不意味着授予额外使用或分发许可。

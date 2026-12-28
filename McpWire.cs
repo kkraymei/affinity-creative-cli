@@ -13,7 +13,7 @@ internal static class McpWire {
     // Restricted MCP transport: catalog plus fixed, schema-checked native SDK operations. No generic public RPC.
     const string Protocol="2025-11-25";
     static readonly string[] Versions={Protocol,"2025-06-18","2025-03-26","2024-11-05"};
-    const int MaxEvent=512*1024,MaxTotal=4*1024*1024;
+    const int MaxEvent=512*1024,MaxTotal=4*1024*1024,MaxRenderEvent=24*1024*1024;
     static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=MaxEvent,RecursionLimit=32};
     static Dictionary<string,object> Obj(object v){var d=v as Dictionary<string,object>;if(d==null)throw App.Fail("mcp_protocol_error","Expected JSON object in MCP response.");return d;}
     static object Field(Dictionary<string,object> d,string k){object v;return d.TryGetValue(k,out v)?v:null;}
@@ -75,14 +75,14 @@ internal static class McpWire {
         var q=(HttpWebRequest)WebRequest.Create(u);
         q.Method=method;q.AllowAutoRedirect=false;q.Proxy=null;q.UseDefaultCredentials=false;q.Credentials=null;q.PreAuthenticate=false;
         q.Timeout=Math.Max(1,ms);q.ReadWriteTimeout=Math.Max(1,ms);q.AutomaticDecompression=DecompressionMethods.None;
-        q.MaximumResponseHeadersLength=16;q.UserAgent="AffinityCreativeCLI-Local/1.0.0";
+        q.MaximumResponseHeadersLength=16;q.UserAgent="AffinityCreativeCLI-Local/1.1.0";
         // Fixed small local POSTs: do not wait for an interim 100 Continue (up to 350 ms per process if the host omits it).
         q.ServicePoint.Expect100Continue=false;
         return q;
     }
     sealed class Session {
         readonly Uri sse;readonly StreamReader input;readonly Action verify;readonly Stopwatch watch;readonly int budget;
-        int readCount,id;Uri post; Dictionary<string,object> preambleSchema,executeSchema; string serverName,serverBuild,negotiatedVersion;
+        int readCount,id,eventLimit=MaxEvent,totalLimit=MaxTotal;Uri post; Dictionary<string,object> preambleSchema,executeSchema,renderSchema; string serverName,serverBuild,negotiatedVersion;
         internal Session(Uri u,StreamReader r,Action v,Stopwatch w,int limit){sse=u;input=r;verify=v;watch=w;budget=limit;}
         int Remaining(){long left=budget-watch.ElapsedMilliseconds;if(left<=0)throw App.Fail("mcp_timeout","MCP session exceeded its time budget.");return (int)left;}
         string Line(){
@@ -90,7 +90,7 @@ internal static class McpWire {
             while(true){
                 Remaining();int c=input.Read();
                 if(c<0)throw App.Fail("mcp_disconnected","SSE closed before the expected MCP response.");
-                if(++readCount>MaxTotal||b.Length>MaxEvent)throw App.Fail("mcp_response_too_large","MCP SSE response limit exceeded.");
+                if(++readCount>totalLimit||b.Length>eventLimit)throw App.Fail("mcp_response_too_large","MCP SSE response limit exceeded.");
                 if(c=='\n')return b.ToString().TrimEnd('\r');
                 if(c=='\r'){
                     // Accept LF and CRLF, reject unexpected CR-only framing by treating it as part of a line.
@@ -107,7 +107,7 @@ internal static class McpWire {
                 int colon=line.IndexOf(':');string name=colon<0?line:line.Substring(0,colon);
                 string value=colon<0?"":line.Substring(colon+1);if(value.StartsWith(" "))value=value.Substring(1);
                 if(name=="event")type=value;
-                if(name=="data"){if(data.Length+value.Length+1>MaxEvent)throw App.Fail("mcp_response_too_large","MCP event too large.");data.Append(value).Append('\n');}
+                if(name=="data"){if(data.Length+value.Length+1>eventLimit)throw App.Fail("mcp_response_too_large","MCP event too large.");data.Append(value).Append('\n');}
             }
         }
         void Send(Dictionary<string,object> msg,Action onDispatch=null){
@@ -127,7 +127,7 @@ internal static class McpWire {
             Send(new Dictionary<string,object>{{"jsonrpc","2.0"},{"id",expected},{"method",method},{"params",parameters}},onDispatch);
             while(true){
                 var e=Event();if(e.Item1!="message")throw Bad("Unexpected MCP SSE event.");
-                var m=Obj(Json.DeserializeObject(e.Item2));
+                var m=Obj((eventLimit==MaxEvent?Json:new JavaScriptSerializer{MaxJsonLength=eventLimit,RecursionLimit=32}).DeserializeObject(e.Item2));
                 if(Str(m,"jsonrpc")!="2.0")throw Bad("Expected JSON-RPC 2.0.");
                 object rid=Field(m,"id");
                 // Notifications may be ignored as untrusted metadata; never execute server requests.
@@ -144,18 +144,29 @@ internal static class McpWire {
                 throw App.Fail("native_tool_unavailable","Required fixed SDK preamble and execute_script tools or server version were not advertised.");
             // Community-observed tool names are permitted only after exact schema validation on this actual session.
             string contract=NativeOps.Contract(serverName,serverBuild,negotiatedVersion,preambleSchema,executeSchema);
+            bool renders=WorkflowOps.Renders(request.operation);
+            if(renders){
+                if(renderSchema==null)throw App.Fail("native_tool_unavailable","Affinity did not advertise its render_spread tool.");
+                contract=NativeOps.RenderContract(contract,renderSchema);
+            }
             NativeOps.ValidateArgument(preambleSchema,"filename","preamble");
             NativeOps.PreambleText(Rpc("tools/call",new {name="read_sdk_documentation_topic",arguments=new {filename="preamble"}}));
             Func<string,bool,Dictionary<string,object>> dispatch=(script,mutation)=>{
                 NativeOps.ValidateArgument(executeSchema,"script",script);
                 return Rpc("tools/call",new {name="execute_script",arguments=new {script=script}},mutation?markMutationSubmitted:null);
-            }; return WorkflowOps.Supports(request.operation)?WorkflowOps.Run(request,contract,dispatch):NativeOps.Run(request,contract,dispatch);
+            };
+            // Only this one read-only vendor tool may answer with an image, so only its reply gets the larger limit.
+            Func<string,int,Dictionary<string,object>> render=(uuid,spread)=>{
+                eventLimit=MaxRenderEvent;totalLimit=readCount+MaxRenderEvent+MaxEvent;
+                try{return Rpc("tools/call",new {name="render_spread",arguments=new {document_session_uuid=uuid,spread_index=spread}});}
+                finally{eventLimit=MaxEvent;totalLimit=readCount+MaxTotal;}
+            }; return WorkflowOps.Supports(request.operation)?WorkflowOps.Run(request,contract,dispatch,render):NativeOps.Run(request,contract,dispatch);
         }
         internal object ReadCatalog(string requestedSchema){
             var e=Event();
             if(e.Item1!="endpoint")throw Bad("SSE endpoint event missing.");
             post=SessionEndpoint(sse,e.Item2);
-            var init=Rpc("initialize",new {protocolVersion=Protocol,capabilities=new Dictionary<string,object>(),clientInfo=new {name="affinity-cli",version="1.0.0"}});
+            var init=Rpc("initialize",new {protocolVersion=Protocol,capabilities=new Dictionary<string,object>(),clientInfo=new {name="affinity-cli",version="1.1.0"}});
             string version=Str(init,"protocolVersion");if(!Versions.Contains(version))throw App.Fail("mcp_version_unsupported","Unrecognised negotiated MCP protocol version.");
             var server=Obj(Field(init,"serverInfo"));var name=Str(server,"name");
             if(name==null||name.Length>128||!Regex.IsMatch(name,@"(^|[^A-Za-z])affinity([^A-Za-z]|$)",RegexOptions.IgnoreCase))
@@ -182,7 +193,7 @@ internal static class McpWire {
                         // Only report schema property names, not descriptions, arbitrary prompts or result data.
                         if((props!=null&&(props.Count>128||props.Keys.Any(k=>k.Length>128)))||required.Length>128||required.Any(k=>k==null||k.Length>128))
                             throw Bad("Invalid tool schema metadata.");
-                        if(n=="read_sdk_documentation_topic")preambleSchema=schema;if(n=="execute_script")executeSchema=schema;if(n==requestedSchema)chosenSchema=schema; tools.Add(new {name=n,parameters=props==null?new string[0]:props.Keys.OrderBy(k=>k).ToArray(),required=required});
+                        if(n=="read_sdk_documentation_topic")preambleSchema=schema;if(n=="execute_script")executeSchema=schema;if(n=="render_spread")renderSchema=schema;if(n==requestedSchema)chosenSchema=schema; tools.Add(new {name=n,parameters=props==null?new string[0]:props.Keys.OrderBy(k=>k).ToArray(),required=required});
                     }
                     cursor=Str(answer,"nextCursor");
                     if(cursor==null)break;

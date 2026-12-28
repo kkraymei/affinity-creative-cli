@@ -5,10 +5,11 @@ internal static class CommandInfo {
         string c=command.Trim().ToLowerInvariant();bool unified=product=="unified";
         bool legacyNative=new[]{"doc inspect","selection inspect","selection align-x"}.Contains(c);
         if(legacyNative||WorkflowOps.Supports(c)){
-            bool file=WorkflowOps.Supports(c)&&WorkflowOps.WritesFile(c);
+            bool file=WorkflowOps.Supports(c)&&WorkflowOps.WritesFile(c),render=WorkflowOps.Renders(c);
             bool read=c=="doc inspect"||c=="selection inspect"||c=="layers inspect";
             string extra=c=="doc save-copy"?" --workspace DIR --out NEW-DIR/copy.af [--include-unsaved]":
                 c=="doc export-png"?" --workspace DIR --out NEW-DIR/image.png [--preset PNG]":
+                render?" --out NEW-DIR/image.jpg [--workspace DIR] [--spread 0]":
                 c=="layer rename"?" --node HIERARCHY --name NAME":
                 c=="layer visibility"?" --node HIERARCHY --visible true|false":
                 c=="shape fill"?" --node HIERARCHY --color RRGGBB":
@@ -17,8 +18,9 @@ internal static class CommandInfo {
             return new {command=c,product=product,available=unified,backend=unified?"fixed native Affinity SDK via owner/schema-verified MCP": "unsupported on V2",
                 evidence=unified?"official SDK signatures + synthetic native SDK tests; prior live MCP catalog confirmed; native task validation pending":"no verified V2 scripting/MCP adapter",
                 needsRunningHost=unified,needsUserEnabledMcp=unified,needsFilePermission=file,readsOnly=read,needsApprovedPlan=!read,
-                noOverwrite=file,arbitraryCode=false,realHostVerified=false,previewDefault=true,syntax=syntax,sdkReference="Public 3.3.1 reference; installed version is advisory, actual MCP catalog checked per session",
-                limits=file?"new exclusive output directory; save-copy to new path, or one <=4096px PNG canvas; outputs verified, no visual proof":
+                noOverwrite=file||render,arbitraryCode=false,realHostVerified=false,previewDefault=true,syntax=syntax,sdkReference="Public 3.3.1 reference; installed version is advisory, actual MCP catalog checked per session",
+                limits=render?"one spread as a lossy JPEG at the size the host chooses; the CLI writes it into a new folder under --workspace, or under the Windows Pictures folder by default, so no Affinity file permission is needed; unsaved changes are included; not a preset export":
+                    file?"new exclusive output directory; save-copy to new path, or one <=4096px PNG canvas; outputs verified, no visual proof":
                     c=="text replace"?"single bounded art-text layer, clean saved .af; no formatting preservation guarantee":
                     "explicit saved .af current, bounded metadata/clean edit restrictions; no host launching"};
         }

@@ -1,15 +1,15 @@
-# Affinity Creative CLI v1.0.0 — Technical verification / 技术验证
+# Affinity Creative CLI v1.1.0 — Technical verification / 技术验证
 
 ## Evidence and compatibility
 
 The Windows CLI prioritizes current unified Affinity, then V2 companion workflows. Current-user MSIX registration discovery is supported; versions are advisory and actual interfaces are checked when needed. No official relation to Canva/Serif/Affinity.
 
 - Prior real Windows host evidence: a normal unified application activation, visually observed disposable synthetic SVG, and local official Affinity MCP protocol 2025-11-25 with 11 tools and two expected SDK input schemas. This confirms the integration transport and catalog, not actual SDK document operations.
-- This release's tests exercise file safety, protocol and fixed SDK recipes against independently generated synthetic inputs and mock services, with explicit source/destination/hash-bound approvals. No real Affinity UI launched or manipulated during release validation. Real native document read/edit/Undo/save/reopen/PNG visual acceptance and actual V2 host operation remain **unverified**. Earlier live trial ended before these operations. A structurally valid synthetic PNG is not original Affinity rendering.
+- This release's tests exercise file safety, protocol and fixed SDK recipes against independently generated synthetic inputs and mock services, with explicit source/destination/hash-bound approvals. No real Affinity UI launched or manipulated during release validation. Separately, on a disposable synthetic document in a real host: document and layer reads, one approved layer rename, one Undo step, refusals for a changed document and an existing output, and one doc render were accepted. The rendered JPEG had the expected sampled colours; the document and all source files were unchanged. Without the Affinity file permission, save-copy was refused and wrote nothing. Save-copy itself, reopening, native PNG export, text replacement, the other edits, the largest render size and actual V2 host operation remain **unverified**. A structurally valid synthetic PNG is not original Affinity rendering.
 - Windows SHA-256 uses CNG. File digest tests compare independent SHA-256 at empty, small, buffer-boundary and multiple-buffer sizes. MCP fixed POSTs omit the Expect header to avoid unnecessary interim-response waits; installed-product registration is reused inside the short-lived process, but loopback ownership, PID, live package identity and user token checks are unchanged. No blanket performance or host version guarantees.
 - V2 Photo 2 batch job remains a separately user-operated official dialog, with CLI preparation and file/outcome verification. Designer/Publisher: registered activation preview and standard interchange preflight. No verified headless native renderer or V2 SDK.
 
-**v1.0.0 release regression: 207/207 passed, zero skipped** (58 core, 38 MCP, 39 selection, 46 workflow, 26 V2). All five suites ran independently; no real host launch or manipulation. 精确版本及六种 SHA-256 边界测试均通过。
+**v1.1.0 release regression: 237/237 passed, zero skipped** (58 core, 38 MCP, 39 selection, 76 workflow, 26 V2). All five suites ran independently; no real host launch or manipulation. 精确版本及六种 SHA-256 边界测试均通过。
 
 ## Reproduce the tests
 

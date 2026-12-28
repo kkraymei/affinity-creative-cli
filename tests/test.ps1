@@ -23,7 +23,7 @@ function Call([string[]]$arguments,[int]$expected=0){
   if($out.Result.Trim()){throw "Unexpected error stdout: $($out.Result)"};return ($err.Result|ConvertFrom-Json)
 }
 Check 'help lists entry points' ((Call @('help')).usage.Count -ge 6)
-Check 'release version' ((Call @('help')).version -eq '1.0.0')
+Check 'release version' ((Call @('help')).version -eq '1.1.0')
 # Exercise the stream SHA-256 change through the actual CLI (opaque synthetic .af files only).
 foreach($size in @(0,1,81919,81920,81921,163841)){
   $bytes=[byte[]]::new($size);([Random]::new(1234)).NextBytes($bytes)

@@ -49,6 +49,20 @@ internal static class NativeOps {
         ValidateSchema(pre,"filename");ValidateSchema(execute,"script");
         return SafeIO.Plan(Revision,server,version,protocol,Json.Serialize(Canonical(pre)),Json.Serialize(Canonical(execute)));
     }
+    // The vendor's own renderer takes exactly a session UUID and a spread index. Anything else is refused.
+    internal static string RenderContract(string contract,Dictionary<string,object> schema){
+        string[] rootKeys={"type","properties","required","additionalProperties","description","title","$schema"},annotations={"type","description","title"};
+        var props=Field(schema,"properties") as Dictionary<string,object>;var required=Field(schema,"required") as object[];
+        bool ok=schema.Keys.All(k=>rootKeys.Contains(k))&&System.Object.Equals(Field(schema,"type"),"object")&&props!=null&&props.Count==2&&required!=null&&required.Length==2&&
+            (!schema.ContainsKey("additionalProperties")||schema["additionalProperties"] is bool);
+        foreach(var pair in new[]{new[]{"document_session_uuid","string"},new[]{"spread_index","number"}}){
+            var p=ok&&props.ContainsKey(pair[0])?props[pair[0]] as Dictionary<string,object>:null;
+            ok=ok&&p!=null&&required.Contains(pair[0])&&p.Keys.All(k=>annotations.Contains(k))&&
+                (System.Object.Equals(Field(p,"type"),pair[1])||pair[1]=="number"&&System.Object.Equals(Field(p,"type"),"integer"));
+        }
+        if(!ok)throw Bad("native_tool_schema_mismatch","render_spread arguments differ from the reviewed session UUID and spread index.");
+        return SafeIO.Plan("render",contract,Json.Serialize(Canonical(schema)));
+    }
     internal static void ValidateSchema(Dictionary<string,object> schema,string key){
         string[] rootKeys={"type","properties","required","additionalProperties","description","title","$schema"};
         if(schema.Keys.Any(k=>!rootKeys.Contains(k))||!System.Object.Equals(Field(schema,"type"),"object"))
@@ -91,8 +105,9 @@ internal static class NativeOps {
         try{record=Object(Json.DeserializeObject(text.Substring(prefix.Length)));}catch(ArgumentException){throw Bad("native_reply_invalid","Malformed SDK result JSON.");}
         if(!Bool(record,"ok")){
             string code=Str(record,"code");
-            string[] safe={"target_mismatch","no_document","sdk_state_invalid","selection_too_large","selection_unsupported","stale_selection","document_not_clean","mutation_uncertain","sdk_exception","output_exists","permission_denied","preset_missing","not_single_canvas","node_missing","node_unsupported","document_dirty","output_uncertain","state_changed","tree_limit","ambiguous_target"};
+            string[] safe={"target_mismatch","no_document","sdk_state_invalid","selection_too_large","selection_unsupported","stale_selection","document_not_clean","mutation_uncertain","sdk_exception","output_exists","permission_denied","preset_missing","not_single_canvas","node_missing","node_unsupported","document_dirty","output_uncertain","state_changed","tree_limit","ambiguous_target","spread_missing"};
             if(!safe.Contains(code))code="sdk_exception";
+            if(code=="permission_denied")throw Bad("native_permission_denied","Affinity refused file access and nothing was saved or exported. Its MCP settings only offer \"Access files on your Desktop\": choose a workspace on the Desktop and check that setting yourself. No automatic retry; permissions will not be changed.");
             throw Bad("native_"+code,"Fixed SDK operation stopped: "+code+". No automatic retry; check the intended test document.");
         }return record;
     }

@@ -1,5 +1,5 @@
 // Fixed SDK recipe; only validated JSON declarations are prepended by the CLI.
-const {Document, FileExportOptions, FileExportArea}=require('/document.js');
+const {Document, ErrorCode, FileExportOptions, FileExportArea}=require('/document.js');
 const {DocumentCommand}=require('/commands.js');
 const {Selection}=require('/selections.js');
 const {Colour}=require('/colours.js');
@@ -9,6 +9,9 @@ const {SolidFill}=require('/fills.js');
   const fail=code=>{throw new Error('AFFCLI:'+code)};
   const emit=v=>console.log(MARK+JSON.stringify(v));
   let attempted=false;
+  // The host reports a refused file or network access as an SDK error code, either plain or wrapped in {value}.
+  const plain=v=>v&&v.value!==undefined?v.value:v;
+  const denied=e=>{const code=plain(e&&e.errorCode),refused=plain(ErrorCode&&ErrorCode.PERMISSION_DENIED);return code!=null&&code===refused;};
   function finite(v){return typeof v==='number'&&Number.isFinite(v);}
   function base(d){
     if(!d||!d.isOpen)fail('no_document');
@@ -94,6 +97,14 @@ const {SolidFill}=require('/fills.js');
     if(operation==='layers inspect'||operation==='doc save-copy'||operation==='doc export-png')s.layers=tree(d);
     if(operation==='doc save-copy'&&(s.readOnly||s.embedded||s.dirty&&!PARAMS.includeUnsaved))fail('document_dirty');
     if(operation==='doc save-copy'&&s.dirty)s.observed=observe(d);
+    if(operation==='doc render'){
+      // Rendering changes nothing, so unsaved documents are allowed. Pixel sizes are informative and may be unavailable.
+      const pixels=k=>{try{const v=d[k];return finite(v)&&v>=1&&v<=1e7?v:null}catch{return null}};
+      const spreads=d.spreadCount;
+      if(!Number.isSafeInteger(spreads)||spreads<1||spreads>10000)fail('sdk_state_invalid');
+      if(PARAMS.spread>=spreads)fail('spread_missing');
+      s.canvas={width:pixels('widthPixels'),height:pixels('heightPixels'),spreads,spread:PARAMS.spread};
+    }
     if(operation==='doc export-png'){
       if(s.dirty||s.embedded)fail('document_dirty');
       const w=d.widthPixels,h=d.heightPixels,spreads=d.spreadCount,pages=d.pageCount,artboards=d.hasArtboards;
@@ -167,6 +178,6 @@ const {SolidFill}=require('/fills.js');
     emit({ok:true,operation:OP,value:result,dirty:true});
   }catch(e){
     const text=e&&typeof e.message==='string'?e.message:'';
-    emit({ok:false,code:attempted?(OP.startsWith('doc ')?'output_uncertain':'mutation_uncertain'):text.startsWith('AFFCLI:')?text.slice(7):'sdk_exception'});
+    emit({ok:false,code:attempted?(OP.startsWith('doc ')?'output_uncertain':'mutation_uncertain'):text.startsWith('AFFCLI:')?text.slice(7):denied(e)?'permission_denied':'sdk_exception'});
   }
 })();

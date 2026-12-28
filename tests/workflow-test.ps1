@@ -107,10 +107,39 @@ foreach($case in @(
  @{mode='badDeflate';code='invalid_png'},
  @{mode='extraFile';code='native_output_uncertain'},
  @{mode='warning';code='native_output_uncertain'},
- @{mode='permissionDenied';code='native_sdk_exception'}
+ @{mode='permissionDenied';code='native_permission_denied'},
+ @{mode='fsFailure';code='native_sdk_exception'},
+ @{mode='fsUnknown';code='native_sdk_exception'}
 )){
  $m=BeginMock $case.mode
  try{$opts=OutArgs ($case.mode+'/output.png');$p=Native $m $doc 'doc export-png' $opts;$e=Native $m $doc 'doc export-png' $opts 2 $p.result.planHash;Check ($case.mode+' refuses false export success, preserve output directory') ($e.code -eq $case.code -and $e.delivered -and (Test-Path -LiteralPath (Join-Path $work $case.mode)))}finally{EndMock $m}
+}
+$pictures=[Environment]::GetFolderPath('MyPictures')
+$v=Call $exe @('doc','render','--document',$doc,'--out','affinity-test-preview-only/image.jpg')
+Check 'render defaults to the Windows Pictures folder, preview writes nothing' ($v.preview -and $v.outputs[0] -eq (Join-Path $pictures 'affinity-test-preview-only\image.jpg') -and !(Test-Path -LiteralPath (Join-Path $pictures 'affinity-test-preview-only')))
+$v=Call $exe (@('doc','render','--document',$doc)+(OutArgs 'chosen/image.jpg'));Check 'explicit workspace overrides the default' ($v.outputs[0] -eq (Join-Path $work 'chosen\image.jpg'))
+Check 'render refuses a non-JPEG name' ((Call $exe (@('doc','render','--document',$doc)+(OutArgs 'bad/x.png')) 2).code -eq 'invalid_output')
+Check 'render refuses an invalid spread' ((Call $exe (@('doc','render','--document',$doc,'--spread','x')+(OutArgs 'bad/x.jpg')) 2).code -eq 'invalid_argument')
+Check 'render apply needs approved hash' ((Call $exe (@('doc','render','--document',$doc,'--apply','--connect')+(OutArgs 'bad/x.jpg')) 2).code -eq 'plan_not_approved')
+foreach($mode in 'success','dirty','renderLarge'){
+ $m=BeginMock $mode
+ try{$opts=OutArgs ('render-'+$mode+'/image.jpg');$dir=Join-Path $work ('render-'+$mode);$p=Native $m $doc 'doc render' $opts
+ Check ($mode+' render preview reserves nothing') (!$p.delivered -and !(Test-Path -LiteralPath $dir) -and $p.result.snapshot.dirty -eq ($mode -eq 'dirty'))
+ $e=Native $m $doc 'doc render' $opts 2 ('0'*64);Check ($mode+' render wrong approval refused') ($e.code -eq 'plan_not_approved' -and !(Test-Path -LiteralPath $dir))
+ $a=Native $m $doc 'doc render' $opts 0 $p.result.planHash;$out=$a.result.outputs[0]
+ Check ($mode+' render written by the CLI, document untouched') (!$a.delivered -and $a.result.mutationsSubmitted -eq 0 -and $a.result.outputVerification.width -eq 2 -and $a.result.outputVerification.height -eq 2 -and (Get-FileHash -LiteralPath $out).Hash -eq $a.result.outputVerification.sha256 -and @(Get-ChildItem -LiteralPath $dir -Force).Count -eq 1)
+ $e=Native $m $doc 'doc render' $opts 2 $p.result.planHash;Check ($mode+' render never overwrites') ($e.code -eq 'output_exists')}finally{EndMock $m}
+}
+foreach($case in @(
+ @{mode='renderRefused';code='render_refused'},@{mode='renderPng';code='render_reply_invalid'},@{mode='renderFakeJpeg';code='render_reply_invalid'},
+ @{mode='renderTruncated';code='render_reply_invalid'},@{mode='renderTrailing';code='render_reply_invalid'},@{mode='renderBadBase64';code='render_reply_invalid'},
+ @{mode='renderTwo';code='render_reply_invalid'},@{mode='renderDrift';code='native_state_changed'}
+)){
+ $m=BeginMock $case.mode
+ try{$opts=OutArgs ($case.mode+'/image.jpg');$p=Native $m $doc 'doc render' $opts;$e=Native $m $doc 'doc render' $opts 2 $p.result.planHash;Check ($case.mode+' leaves no file or folder') ($e.code -eq $case.code -and !$e.delivered -and !(Test-Path -LiteralPath (Join-Path $work $case.mode)))}finally{EndMock $m}
+}
+foreach($case in @(@{mode='renderMissing';extra=@();code='native_tool_unavailable'},@{mode='renderSchema';extra=@();code='native_tool_schema_mismatch'},@{mode='success';extra=@('--spread','1');code='native_spread_missing'})){
+ $m=BeginMock $case.mode;try{$e=Native $m $doc 'doc render' ((OutArgs 'no-render/image.jpg')+$case.extra) 2;Check ('render refused: '+$case.code) ($e.code -eq $case.code -and !$e.delivered)}finally{EndMock $m}
 }
 $m=BeginMock 'dirtyDrift'
 try{$opts=(OutArgs 'dirty-drift/copy.af')+@('--include-unsaved');$p=Native $m $doc 'doc save-copy' $opts;$e=Native $m $doc 'doc save-copy' $opts 2 $p.result.planHash;Check 'unsaved shape geometry drift without history change invalidates copy plan' ($e.code -eq 'plan_not_approved' -and !$e.delivered -and !(Test-Path -LiteralPath (Join-Path $work 'dirty-drift')))}finally{EndMock $m}

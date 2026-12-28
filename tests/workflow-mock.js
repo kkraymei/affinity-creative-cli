@@ -69,19 +69,19 @@ function png(){
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',mode==='badDeflate'?Buffer.from([120,156,255,255,0,0,0,0]):zlib.deflateSync(rows)),chunk('IEND',Buffer.alloc(0))]);
 }
 const modules={
- '/document.js':{Document:{get current(){return document},get all(){return [document,{path:mode==='ambiguousTarget'?document.path:source+'-decoy.af',isOpen:true,get sessionUuid(){throw Error('decoy content must not be accessed')}}]}},FileExportOptions:{get allPresetNames(){return mode==='missingPreset'?['JPEG']:['PNG']},createWithPresetName:p=>({preset:p})},FileExportArea:{createForWholeDocument:()=> 'whole'}},
+ '/document.js':{ErrorCode:{PERMISSION_DENIED:{value:7}},Document:{get current(){return document},get all(){return [document,{path:mode==='ambiguousTarget'?document.path:source+'-decoy.af',isOpen:true,get sessionUuid(){throw Error('decoy content must not be accessed')}}]}},FileExportOptions:{get allPresetNames(){return mode==='missingPreset'?['JPEG']:['PNG']},createWithPresetName:p=>({preset:p})},FileExportArea:{createForWholeDocument:()=> 'whole'}},
  '/commands.js':{DocumentCommand:{createSetDescription:(node,value)=>({type:'rename',node,value}),createSetVisibility:(node,value)=>({type:'visible',node,value}),createSetBrushFill:(node,value)=>({type:'fill',node,value})}},
  '/selections.js':{Selection:{create:(d,n)=>{if(d!==document)throw Error('wrong target');return n}}},
  '/colours.js':{Colour:{createRGBAuf:c=>[c.r,c.g,c.b,c.alpha].map(v=>Math.round(v*255))}},
  '/fills.js':{SolidFill},
- '/fs.js':{FileSystemApi:{exists:p=>{if(mode==='permissionDenied')throw Error('NOT_ALLOWED');safeOut(p,path.extname(p));return fs.existsSync(p)},isDirectory:p=>fs.existsSync(p)&&fs.statSync(p).isDirectory()}}};
+ '/fs.js':{FileSystemApi:{exists:p=>{if(mode==='permissionDenied')throw Object.assign(Error('NOT_ALLOWED'),{errorCode:{value:7}});if(mode==='fsFailure')throw Object.assign(Error('IO'),{errorCode:{value:3}});if(mode==='fsUnknown')throw Error('IO');safeOut(p,path.extname(p));return fs.existsSync(p)},isDirectory:p=>fs.existsSync(p)&&fs.statSync(p).isDirectory()}}};
 function fixedScript(code){
   const lines=code.split('\n');
   if(lines[0]!=="'use strict';"||lines.slice(6).join('\n').trimEnd()!==trusted)throw Error('unexpected script');
   function val(i,n){const p='const '+n+'=';if(!lines[i].startsWith(p)||!lines[i].endsWith(';'))throw Error('prologue');return JSON.parse(lines[i].slice(p.length,-1))}
   const target=val(1,'TARGET'),mark=val(2,'MARK'),expected=val(3,'EXPECTED'),op=val(4,'OP'),params=val(5,'PARAMS');
   if(typeof target!=='string'||!target.startsWith(workspace+path.sep)||!/^AFFINITY_CLI_[a-f0-9]{32}:$/.test(mark)||
-    !(expected===null||typeof expected==='string'&&expected.length<=192*1024)||!['layers inspect','doc save-copy','doc export-png','layer rename','layer visibility','shape fill','text replace'].includes(op))
+    !(expected===null||typeof expected==='string'&&expected.length<=192*1024)||!['layers inspect','doc save-copy','doc export-png','doc render','layer rename','layer visibility','shape fill','text replace'].includes(op))
     throw Error('fixture prologue refused');
   if(expected===null&&op==='doc save-copy'&&mode==='dirtyDrift'&&++savePreviews===2)shape.x+=1; if(expected!==null&&mode==='staleApply'){history.position++;history.size++}
   let output=[];
@@ -90,6 +90,23 @@ function fixedScript(code){
   if(output.length!==1)throw Error('missing structured record');
   return {content:[{type:'text',text:output[0]}],isError:false};
 }
+// A 2x2 synthetic red JPEG. 'renderLarge' pads it with comment segments beyond the normal reply limit.
+const jpeg=Buffer.from('/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABNAAEBAAAAAAAAAAAAAAAAAAAABgEBAQEAAAAAAAAAAAAAAAAAAAYHEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgAAgACAwESAAISAAMSAP/aAAwDAQACEQMRAD8AixJjfx//2Q==','base64');
+function rendered(args){
+  if(Object.keys(args).length!==2||args.document_session_uuid!==document.sessionUuid||args.spread_index!==0)throw Error('unexpected render request');
+  if(mode==='renderRefused')return {content:[{type:'text',text:'Spread index out of bounds.'}],isError:true};
+  if(mode==='renderDrift'){history.position++;history.size++}
+  let b=jpeg,mimeType='image/jpeg';
+  if(mode==='renderPng'){b=png();mimeType='image/png'}
+  if(mode==='renderFakeJpeg')b=png();
+  if(mode==='renderTruncated')b=jpeg.subarray(0,jpeg.length-2);
+  if(mode==='renderTrailing')b=Buffer.concat([jpeg,Buffer.from('extra')]);
+  if(mode==='renderLarge'){const c=Buffer.alloc(65002,65);c[0]=255;c[1]=254;c.writeUInt16BE(65000,2);b=Buffer.concat([jpeg.subarray(0,2),...Array(20).fill(c),jpeg.subarray(2)])}
+  const image={type:'image',mimeType,data:mode==='renderBadBase64'?'!!!!':b.toString('base64')};
+  return {content:mode==='renderTwo'?[image,image]:[image],isError:false};
+}
+function renderTool(){return mode==='renderMissing'?[]:[{name:'render_spread',inputSchema:{type:'object',required:['document_session_uuid','spread_index'],
+  properties:{document_session_uuid:{type:'string'},spread_index:{type:mode==='renderSchema'?'string':'number'}}}}]}
 function schema(key){return {type:'object',properties:{[key]:{type:'string'}},required:[key],additionalProperties:false}}
 const server=http.createServer((req,res)=>{
   if(req.method==='GET'&&req.url==='/sse'){
@@ -105,10 +122,12 @@ const server=http.createServer((req,res)=>{
     let result;
     if(s.stage===0&&j.method==='initialize'){s.stage++;result={protocolVersion:'2025-11-25',serverInfo:{name:'Affinity workflow fixture',version:'mock'},capabilities:{tools:{}}}}
     else if(s.stage===1&&j.method==='notifications/initialized'){s.stage++;return res.writeHead(202).end()}
-    else if(s.stage===2&&j.method==='tools/list'){s.stage++;result={tools:[{name:'read_sdk_documentation_topic',inputSchema:schema('filename')},{name:'execute_script',inputSchema:schema('script')}]}}
+    else if(s.stage===2&&j.method==='tools/list'){s.stage++;result={tools:[{name:'read_sdk_documentation_topic',inputSchema:schema('filename')},{name:'execute_script',inputSchema:schema('script')},...renderTool()]}}
     else if(s.stage===3&&j.method==='tools/call'&&j.params.name==='read_sdk_documentation_topic'&&j.params.arguments.filename==='preamble'){s.stage++;result={content:[{type:'text',text:'Synthetic fixture preamble'}],isError:false}}
     else if(s.stage>=4&&j.method==='tools/call'&&j.params.name==='execute_script'&&Object.keys(j.params.arguments).length===1){
       s.stage++;try{result=fixedScript(j.params.arguments.script)}catch{result={content:[{type:'text',text:'fixture source refused'}],isError:true}};
+    }else if(s.stage>=5&&j.method==='tools/call'&&j.params.name==='render_spread'){
+      s.stage++;try{result=rendered(j.params.arguments)}catch{result={content:[{type:'text',text:'fixture render refused'}],isError:true}};
     }else{return res.writeHead(403).end()}
     res.writeHead(202).end();s.response.write('event: message\ndata: '+JSON.stringify({jsonrpc:'2.0',id:j.id,result})+'\n\n');
   });

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 — Render output / 渲染输出
+
+- New doc render: Affinity renders one spread and the CLI writes the JPEG into a new folder, by default in the Windows Pictures folder. Needs an approved plan, but no Affinity file permission.
+- A file access refusal by Affinity is now reported as native_permission_denied with the Desktop requirement, not as a generic SDK exception.
+- First document operations accepted on a real host with a disposable synthetic document: reads, one layer rename, one Undo step and one render. Save-copy, reopening, PNG export and text replacement are still unverified.
+- 237/237 independent regression checks passed, zero skipped (58 core, 38 MCP, 39 selection, 76 workflow, 26 V2).
+
 ## v1.0.0 — Windows performance update / Windows 性能改进
 
 - Faster local MCP requests: fixed POSTs no longer wait for an interim 100 Continue; the fixture now rejects an Expect header.

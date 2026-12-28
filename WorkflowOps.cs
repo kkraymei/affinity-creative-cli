@@ -11,11 +11,14 @@ using System.Web.Script.Serialization;
 internal static class WorkflowOps {
     const string Revision="affinity-workflow/0.5.0/v1";
     static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=512*1024,RecursionLimit=40};
-    static readonly string[] Ops={"layers inspect","doc save-copy","doc export-png","layer rename","layer visibility","shape fill","text replace"};
+    static readonly string[] Ops={"layers inspect","doc save-copy","doc export-png","doc render","layer rename","layer visibility","shape fill","text replace"};
     internal static bool Supports(string op){return Ops.Contains(op);}
     internal static bool ReadOnly(string op){return op=="layers inspect";}
     internal static bool WritesFile(string op){return op=="doc save-copy"||op=="doc export-png";}
+    // Affinity renders and the CLI writes the file, so no host file permission is involved.
+    internal static bool Renders(string op){return op=="doc render";}
     internal static string Flags(string op){
+        if(op=="doc render")return " --workspace --out --spread";
         if(op=="layers inspect")return "";
         if(op=="doc save-copy")return " --workspace --out --include-unsaved";
         if(op=="doc export-png")return " --workspace --out --preset";
@@ -26,6 +29,12 @@ internal static class WorkflowOps {
         throw App.Fail("unsupported","Unreviewed workflow command.");
     }
     static string Need(Dictionary<string,string>d,string k){string v;if(!d.TryGetValue(k,out v))throw App.Fail("missing_argument","Required: "+k);return v;}
+    // The user's own Windows Pictures folder, wherever Windows says it is.
+    static string Pictures(){
+        string p=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        if(String.IsNullOrEmpty(p)||!Directory.Exists(p))throw App.Fail("workspace_missing","Windows reports no Pictures folder; choose one with --workspace.");
+        return p;
+    }
     static string Limited(string s,int max,string label){if(String.IsNullOrEmpty(s)||s.Length>max||s.Any(Char.IsControl))throw App.Fail("invalid_argument",label+" must be bounded single-line text.");return s;}
     internal static Dictionary<string,object> Parameters(string op,Dictionary<string,string>d){
         var p=new Dictionary<string,object>();
@@ -34,6 +43,11 @@ internal static class WorkflowOps {
             p["output"]=dest;p["outputDir"]=Path.GetDirectoryName(dest);
             if(op=="doc save-copy")p["includeUnsaved"]=d.ContainsKey("--include-unsaved");
             else p["preset"]=Limited(d.ContainsKey("--preset")?d["--preset"]:"PNG",128,"PNG preset");
+        }else if(Renders(op)){
+            string dest=OutputSafety.NewDestination(d.ContainsKey("--workspace")?d["--workspace"]:Pictures(),Need(d,"--out"),".jpg");
+            string spread=d.ContainsKey("--spread")?d["--spread"]:"0";
+            if(!Regex.IsMatch(spread,@"\A(?:0|[1-9][0-9]{0,3})\z"))throw App.Fail("invalid_argument","--spread must be a zero-based index from 0 to 9999.");
+            p["output"]=dest;p["outputDir"]=Path.GetDirectoryName(dest);p["spread"]=Int32.Parse(spread);
         }else if(!ReadOnly(op)){
             string node=Need(d,"--node");
             if(!Regex.IsMatch(node,@"\A(?:0|[1-9][0-9]{0,2})(?:/(?:0|[1-9][0-9]{0,2})){0,15}\z"))
@@ -85,7 +99,8 @@ internal static class WorkflowOps {
         var keys=new List<string>{"sessionUuid","persistentUuid","historyPosition","historySize","dirty","readOnly","embedded","dpi"};
         if(ReadOnly(req.operation)||WritesFile(req.operation))keys.Add("layers");
         if(req.operation=="doc export-png")keys.Add("canvas");if(req.operation=="doc save-copy"&&Boolean(Field(d,"dirty")))keys.Add("observed");
-        if(!ReadOnly(req.operation)&&!WritesFile(req.operation)){keys.Add("node");keys.Add("value");if(req.operation=="text replace")keys.Add("textStyle");}
+        if(Renders(req.operation))keys.Add("canvas");
+        else if(!ReadOnly(req.operation)&&!WritesFile(req.operation)){keys.Add("node");keys.Add("value");if(req.operation=="text replace")keys.Add("textStyle");}
         Exact(d,keys.ToArray());Guid id;
         foreach(var k in new[]{"sessionUuid","persistentUuid"})if(!Guid.TryParse(StringValue(d[k]),out id)||id==Guid.Empty)throw Bad("Saved target identity unavailable.");
         if(Integer(d["historyPosition"],10000000)>Integer(d["historySize"],10000000))throw Bad("Invalid history position.");
@@ -108,6 +123,11 @@ internal static class WorkflowOps {
             }
         }        if(req.operation=="doc save-copy"&&(Boolean(d["readOnly"])||Boolean(d["embedded"])||Boolean(d["dirty"])&&!Boolean(req.parameters["includeUnsaved"])))
             throw App.Fail("native_document_dirty","Save-copy of unsaved changes requires explicit --include-unsaved.");
+        if(Renders(req.operation)){
+            var canvas=Obj(d["canvas"]);Exact(canvas,"width","height","spreads","spread");
+            foreach(var k in new[]{"width","height"})if(canvas[k]!=null&&(Number(canvas[k])<1||Number(canvas[k])>1e7))throw Bad("Invalid canvas size.");
+            if(!Same(canvas["spread"],req.parameters["spread"])||Integer(canvas["spread"],9999)>=Integer(canvas["spreads"],10000))throw Bad("Requested spread was not confirmed.");
+        }
         if(req.operation=="doc export-png"){
             var canvas=Obj(d["canvas"]);Exact(canvas,"width","height","spreads","pages","artboards","preset");
             if(Boolean(d["dirty"])||Boolean(d["embedded"])||Number(canvas["width"])<1||Number(canvas["width"])>4096||Number(canvas["height"])<1||Number(canvas["height"])>4096||
@@ -140,9 +160,9 @@ internal static class WorkflowOps {
         if(r.operation=="text replace")return r.parameters["text"];
         return null;
     }
-    internal static object Run(NativeRequest req,string contract,Func<string,bool,Dictionary<string,object>> call){
+    internal static object Run(NativeRequest req,string contract,Func<string,bool,Dictionary<string,object>> call,Func<string,int,Dictionary<string,object>> renderer=null){
         if(!Supports(req.operation)||req.parameters==null)throw App.Fail("unsupported","Unknown fixed workflow operation.");
-        bool readOnly=ReadOnly(req.operation),output=WritesFile(req.operation);
+        bool readOnly=ReadOnly(req.operation),render=Renders(req.operation),output=WritesFile(req.operation)||render;
         string before=readOnly?null:HashSource(req.path);
         if(output)OutputSafety.CheckNew((string)req.parameters["output"]);
         string nonce=Guid.NewGuid().ToString("N");
@@ -155,7 +175,7 @@ internal static class WorkflowOps {
         bool noChange=!output&&Same(state["value"],desired);
         var shown=new Dictionary<string,object>(state);
         if(req.operation=="text replace"){var t=StringValue(shown["value"]);shown["value"]=new {length=t.Length,sha256=SafeIO.Digest(SafeIO.Utf.GetBytes(t))};}
-        if(output){shown["layerCount"]=ArrayValue(shown["layers"]).Length;shown.Remove("layers");if(shown.ContainsKey("observed")){shown["observableNodeCount"]=ArrayValue(shown["observed"]).Length;shown.Remove("observed");shown["stateEvidence"]="Bound observable geometry, solid fills, art text and hierarchy; not a full pixel/content snapshot.";}}
+        if(output&&!render){shown["layerCount"]=ArrayValue(shown["layers"]).Length;shown.Remove("layers");if(shown.ContainsKey("observed")){shown["observableNodeCount"]=ArrayValue(shown["observed"]).Length;shown.Remove("observed");shown["stateEvidence"]="Bound observable geometry, solid fills, art text and hierarchy; not a full pixel/content snapshot.";}}
         string recipeHash=SafeIO.Digest(SafeIO.Utf.GetBytes(Source(req,"binding",raw)));
         string plan=SafeIO.Plan(Revision,req.operation,req.path,req.endpoint,before,contract,recipeHash,Json.Serialize(req.parameters),raw);
         if(!req.apply)return new {snapshot=shown,planHash=plan,sourceSha256=before,recipeHash=recipeHash,toolContractHash=contract,
@@ -165,6 +185,20 @@ internal static class WorkflowOps {
         if(noChange)return new {planHash=plan,hostConfirmed=true,mutationsSubmitted=0,noChange=true,completion=new {stage="completed",meaning="Already requested value; no native mutation."}};
         if(before!=HashSource(req.path))throw App.Fail("native_source_changed","Source changed before dispatch.");
         string dest=output?(string)req.parameters["output"]:null;
+        if(render){
+            // Nothing is written until the picture is complete, checked and still belongs to the approved state.
+            int width,height;byte[] picture=RenderReply.Image(renderer(StringValue(state["sessionUuid"]),(int)req.parameters["spread"]),out width,out height);
+            string again=Guid.NewGuid().ToString("N");
+            var recheck=NativeOps.ScriptReply(call(Source(req,again,null),false),again);Exact(recheck,"ok","snapshotJson");
+            if(!String.Equals(StringValue(recheck["snapshotJson"]),raw,StringComparison.Ordinal)||before!=HashSource(req.path))
+                throw App.Fail("native_state_changed","The document changed while it was rendered. No file was written; request a new preview.");
+            string digest=SafeIO.Digest(picture);
+            OutputSafety.Reserve(dest);SafeIO.Publish(dest,picture,digest,false);
+            if(SafeIO.HashFile(dest)!=digest)throw App.Fail("output_uncertain","Written image differs from the rendered bytes; inspect the new folder.");
+            return new {snapshot=shown,planHash=plan,outputs=new[]{dest},originalSha256=before,hostConfirmed=true,mutationsSubmitted=0,
+                outputVerification=new {path=dest,bytes=picture.Length,sha256=digest,format="image/jpeg",width=width,height=height,structureVerified=true,visualVerified=false},
+                completion=new {stage="verified",meaning="Affinity rendered this spread and the CLI wrote it. Lossy JPEG preview at the size the host chose, not a preset export; document untouched."}};
+        }
         if(output)OutputSafety.Reserve(dest);
         string next=Guid.NewGuid().ToString("N");
         var after=NativeOps.ScriptReply(call(Source(req,next,raw),true),next);
@@ -180,6 +214,42 @@ internal static class WorkflowOps {
         if(!Same(after["operation"],req.operation)||!Same(after["value"],desired)||!Boolean(after["dirty"]))
             throw App.Fail("native_mutation_uncertain","Host reply did not confirm requested edit. Inspect the target; no retry.");
         return new {planHash=plan,hostConfirmed=true,mutationsSubmitted=1,resultValue=desired,saved=false,completion=new {stage="completed",meaning="Host reported fixed in-memory edit; no save."}};
+    }
+}
+internal static class RenderReply {
+    static Fault Bad(string message){return App.Fail("render_reply_invalid",message);}
+    internal static byte[] Image(Dictionary<string,object> reply,out int width,out int height){
+        object error;if(reply.TryGetValue("isError",out error)&&!(error is bool&&!(bool)error))throw App.Fail("render_refused","Affinity refused to render this spread. No file was written.");
+        object content;var items=reply.TryGetValue("content",out content)?content as object[]:null;
+        var item=items!=null&&items.Length==1?items[0] as Dictionary<string,object>:null;
+        if(item==null||!Object.Equals(NativeOps.Field(item,"type"),"image")||!Object.Equals(NativeOps.Field(item,"mimeType"),"image/jpeg"))throw Bad("Expected exactly one JPEG image from render_spread.");
+        var text=NativeOps.Field(item,"data") as string;
+        if(String.IsNullOrEmpty(text)||text.Length%4!=0||text.Any(Char.IsWhiteSpace))throw Bad("Rendered image data is not plain base64.");
+        byte[] data;try{data=Convert.FromBase64String(text);}catch(FormatException){throw Bad("Rendered image data is not valid base64.");}
+        Probe(data,out width,out height);return data;
+    }
+    // Walks every JPEG segment up to the end marker, so truncated or padded data is refused. It does not judge the picture.
+    static void Probe(byte[] b,out int width,out int height){
+        width=height=0;bool scan=false;int i=2;
+        if(b.Length<4||b[0]!=0xFF||b[1]!=0xD8)throw Bad("Rendered data is not a JPEG.");
+        while(true){
+            if(i+1>=b.Length||b[i]!=0xFF)throw Bad("Rendered JPEG is truncated or malformed.");
+            while(i+1<b.Length&&b[i+1]==0xFF)i++;
+            if(i+1>=b.Length)throw Bad("Rendered JPEG is truncated.");
+            int marker=b[i+1];i+=2;
+            if(marker==0xD9){if(i!=b.Length||!scan||width==0)throw Bad("Rendered JPEG has no image or trailing data.");return;}
+            if(marker<0xC0||marker>=0xD0&&marker<=0xD8||i+2>b.Length)throw Bad("Unexpected JPEG marker.");
+            int length=(b[i]<<8)|b[i+1];if(length<2||i+length>b.Length)throw Bad("Invalid JPEG segment length.");
+            if(marker>=0xC0&&marker<=0xCF&&marker!=0xC4&&marker!=0xC8&&marker!=0xCC){
+                if(width!=0||length<8)throw Bad("Invalid JPEG frame header.");
+                height=(b[i+3]<<8)|b[i+4];width=(b[i+5]<<8)|b[i+6];if(width==0||height==0)throw Bad("Invalid JPEG dimensions.");
+            }
+            i+=length;
+            if(marker!=0xDA)continue;
+            if(width==0)throw Bad("JPEG scan precedes its frame header.");
+            scan=true;
+            while(i+1<b.Length&&!(b[i]==0xFF&&b[i+1]!=0&&b[i+1]!=0xFF&&(b[i+1]<0xD0||b[i+1]>0xD7)))i++;
+        }
     }
 }
 internal static class OutputSafety {
