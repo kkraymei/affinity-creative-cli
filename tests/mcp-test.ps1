@@ -1,17 +1,17 @@
 $ErrorActionPreference='Stop'
 $root=(Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName
-$exe=Join-Path $root 'affinity.exe'
+$exe=Join-Path $root $(if($IsMacOS){'affinity'}else{'affinity.exe'})
 $artifact=Join-Path $root '.artifacts';$runs=Join-Path $artifact 'tests'
 foreach($dir in @($root,$artifact,$runs)){
-  if(Test-Path -LiteralPath $dir){$i=Get-Item -LiteralPath $dir;if(!$i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe MCP fixture directory'}}
+  if(Test-Path -LiteralPath $dir){$i=Get-Item -LiteralPath $dir -Force;if(!$i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe MCP fixture directory'}}
   else{[void][IO.Directory]::CreateDirectory($dir)}
 }
 $work=Join-Path $runs ('mcp-'+[Guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($work)
-$c=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if(!(Test-Path -LiteralPath $c)){$c=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'}
+$c=if($IsMacOS){$null}else{Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'}
+if(!$IsMacOS -and !(Test-Path -LiteralPath $c)){$c=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'}
 $fixture=Join-Path $work 'mcp-fixture.exe'
 $src='App.cs','SafeIO.cs','Assets.cs','Products.cs','McpOwner.cs','McpWire.cs','NativeOps.cs','WorkflowOps.cs','V2Batch.cs','CommandInfo.cs','tests\McpFixture.cs'|ForEach-Object {Join-Path $root $_}
-& $c /nologo /target:exe /main:McpFixture /r:System.Core.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Web.Extensions.dll ("/out:"+$fixture) ("/resource:"+(Join-Path $root "Workflow.js")+",Affinity.Workflow.js") $src
+if($IsMacOS){& (Join-Path $root 'build.sh') --fixture McpFixture $fixture|Out-Null}else{& $c /nologo /target:exe /main:McpFixture /r:System.Core.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Web.Extensions.dll ("/out:"+$fixture) ("/resource:"+(Join-Path $root "Workflow.js")+",Affinity.Workflow.js") $src}
 if($LASTEXITCODE -ne 0){throw 'MCP fixture compilation failed'}
 $script:passed=@();$script:skipped=@();$enc=[Text.UTF8Encoding]::new($false)
 function Check([string]$name,[bool]$ok){if(!$ok){throw ('FAILED: '+$name)};$script:passed+=@($name)}

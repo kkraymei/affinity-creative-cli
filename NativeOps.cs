@@ -14,7 +14,12 @@ internal sealed class NativeRequest {
 }
 internal static class NativeOps {
     const string Revision="affinity-native/0.3.0/align-v1";
-    // Single CLI mutation owner per local document path and Windows session.
+    // Single CLI mutation owner per local document path and Windows session (on macOS: per user, across terminal windows).
+#if AFFINITY_MAC
+    internal static IDisposable AcquireDocument(string path){
+        return new Mac.DocumentLock(SafeIO.Plan("document-lock",path.Normalize().ToUpperInvariant()).Substring(0,32));
+    }
+#else
     sealed class DocumentGuard:IDisposable {
         readonly Mutex mutex;
         internal DocumentGuard(string path){
@@ -30,6 +35,7 @@ internal static class NativeOps {
         public void Dispose(){try{mutex.ReleaseMutex();}finally{mutex.Dispose();}}
     }
     internal static IDisposable AcquireDocument(string path){return new DocumentGuard(path);}
+#endif
     static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=512*1024,RecursionLimit=48};
     static Fault Bad(string code,string message){return App.Fail(code,message);}
     internal static Dictionary<string,object> Object(object x){var d=x as Dictionary<string,object>;if(d==null)throw Bad("native_reply_invalid","Expected a structured SDK response.");return d;}
@@ -192,7 +198,7 @@ internal static class NativeOps {
     // Fixed SDK source. Only JSON string literals derived from the validated target and earlier snapshot vary.
     internal static string BuildScript(string path,bool selection,string nonce,string expected){
         string prologue="'use strict';\nconst TARGET="+Json.Serialize(path)+";\nconst MARK="+Json.Serialize("AFFINITY_CLI_"+nonce+":")+";\nconst EXPECTED="+Json.Serialize(expected)+";\nconst WITH_SELECTION="+(selection?"true":"false")+";\n";
-        return prologue+@"const {Document} = require('/document.js');
+        return prologue+SafeIO.HostScript(@"const {Document} = require('/document.js');
 const {DocumentCommand, CompoundCommandBuilder} = require('/commands.js');
 const {Selection} = require('/selections.js');
 const {Transform} = require('/geometry.js');
@@ -293,6 +299,6 @@ const {Transform} = require('/geometry.js');
     const text = e && typeof e.message === 'string' ? e.message : '';
     emit({ok:false,code:attempted ? 'mutation_uncertain' : text.startsWith('AFFCLI:') ? text.slice(7) : 'sdk_exception'});
   }
-})();".Replace("\r\n","\n").Replace("\r","\n");
+})();".Replace("\r\n","\n").Replace("\r","\n"));
     }
 }

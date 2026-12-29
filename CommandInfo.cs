@@ -16,10 +16,10 @@ internal static class CommandInfo {
                 c=="text replace"?" --node HIERARCHY --text TEXT":"";
             string syntax=c+" --document FILE --connect"+extra+(read?"":" [--apply --approve HASH]");
             return new {command=c,product=product,available=unified,backend=unified?"fixed native Affinity SDK via owner/schema-verified MCP": "unsupported on V2",
-                evidence=unified?"official SDK signatures + synthetic native SDK tests; prior live MCP catalog confirmed; native task validation pending":"no verified V2 scripting/MCP adapter",
+                evidence=unified?HostText.NativeEvidence:"no verified V2 scripting/MCP adapter",
                 needsRunningHost=unified,needsUserEnabledMcp=unified,needsFilePermission=file,readsOnly=read,needsApprovedPlan=!read,
                 noOverwrite=file||render,arbitraryCode=false,realHostVerified=false,previewDefault=true,syntax=syntax,sdkReference="Public 3.3.1 reference; installed version is advisory, actual MCP catalog checked per session",
-                limits=render?"one spread as a lossy JPEG at the size the host chooses; the CLI writes it into a new folder under --workspace, or under the Windows Pictures folder by default, so no Affinity file permission is needed; unsaved changes are included; not a preset export":
+                limits=render?"one spread as a lossy JPEG at the size the host chooses; the CLI writes it into a new folder under --workspace, or under the "+HostText.Pictures+" folder by default, so no Affinity file permission is needed; unsaved changes are included; not a preset export":
                     file?"new exclusive output directory; save-copy to new path, or one <=4096px PNG canvas; outputs verified, no visual proof":
                     c=="text replace"?"single bounded art-text layer, clean saved .af; no formatting preservation guarantee":
                     "explicit saved .af current, bounded metadata/clean edit restrictions; no host launching"};
@@ -36,8 +36,8 @@ internal static class CommandInfo {
         if(new[]{"doctor","capabilities","help","describe","inspect","palette","script","sdk-reference","mcp-status","mcp-tools","open","launch"}.Contains(c)){
             bool host=c=="open"||c=="launch"||c=="mcp-tools";
             bool onlyUnified=c=="script"||c=="sdk-reference"||c=="mcp-status"||c=="mcp-tools";
-            return new {command=c,product=product,available=!onlyUnified||unified,backend=host?"Windows activation preview or explicit local MCP catalog":"local CLI",
-                evidence=c=="launch"&&unified?"Normal public activation and responding unified window observed; native document operations not proven":c=="open"&&unified?"Prior live unified host: file-contract rejected; normal launch-argument request submitted and disposable SVG visually observed; per-request load not automatically verified":c=="mcp-tools"&&unified?"Prior live unified Affinity MCP initialize + 11-tool catalog verified; no SDK document operation tested":host?"preview/transport/identity synthetic and local checks":"local file/metadata functionality verified",
+            return new {command=c,product=product,available=!onlyUnified||unified,backend=host?HostText.ActivationPreview:"local CLI",
+                evidence=c=="launch"&&unified?HostText.LaunchEvidence:c=="open"&&unified?HostText.OpenEvidence:c=="mcp-tools"&&unified?HostText.CatalogEvidence:host?"preview/transport/identity synthetic and local checks":"local file/metadata functionality verified",
                 needsRunningHost=c=="mcp-tools",realHostVerified=false,needsApprovedPlan=c=="palette"||c=="script"||c=="open"||c=="launch"};
         }
         return new {command=c,product=product,available=false,backend="unsupported or not added",evidence="No verified implementation for this command.",realHostVerified=false};

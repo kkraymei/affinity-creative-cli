@@ -4,15 +4,15 @@ The source of Affinity Creative CLI is separated from generated development outp
 
 | Category | Locations | Git |
 |---|---|---|
-| Source and reproducible build | App.cs, Products.cs, SafeIO.cs, Assets.cs, McpOwner.cs, McpWire.cs, NativeOps.cs, WorkflowOps.cs, Workflow.js, V2Batch.cs, CommandInfo.cs, build.ps1 | Reviewed allowlist |
+| Source and reproducible build | App.cs, Products.cs, SafeIO.cs, Assets.cs, McpOwner.cs, McpWire.cs, NativeOps.cs, WorkflowOps.cs, Workflow.js, V2Batch.cs, CommandInfo.cs, build.ps1; macOS: build.sh, mac/affinity.csproj, mac/MacPlatform.cs, mac/JsonCompat.cs | Reviewed allowlist |
 | Public documentation and maintenance | README.md, README.en.md, VERIFICATION.md, PROJECT-LAYOUT.md, CHANGELOG.md, review-publication.ps1, skills/affinity-creative-cli/SKILL.md | Reviewed allowlist |
 | Synthetic fixture generators | The exact listed tests/*.ps1, tests/*.cs and tests/*.js | Reviewed allowlist |
-| Build and generated local test files | affinity.exe, .artifacts/build/, .artifacts/tests/, .artifacts/live-tests/, .artifacts/logs/ | Never track |
+| Build and generated local test files | affinity.exe, affinity, .artifacts/dotnet/, .artifacts/build/, .artifacts/tests/, .artifacts/live-tests/, .artifacts/logs/ | Never track |
 | SDK reference cache and local environment | .artifacts/sdk-reference/, .artifacts/cache/, .local/verification.md | Never track; official SDK archive is not redistributed |
 | Personal configuration, inputs and outputs | .local/config/, .local/assets/, .local/output/, or a separate local workspace | Never track |
 | Credentials | User-managed credential facilities if ever needed; this CLI needs no credentials | Never put secrets in source, logs, fixtures or JSON |
 
-Build with .\build.ps1, then run the five tests in README. The executable is generated locally and the previous build is retained in ignored artifacts. The tests create their own fresh scratch directories, and the public fixtures are original synthetic generators, not host documents.
+Build with .\build.ps1 on Windows or ./build.sh on macOS, then run the tests in README. Platform-specific code in shared files is marked #if AFFINITY_MAC; shared and macOS sources stay at C# 5 so the Windows compiler keeps accepting them. The executable is generated locally and the previous build is retained in ignored artifacts. The tests create their own fresh scratch directories, and the public fixtures are original synthetic generators, not host documents.
 
 .gitignore is default-deny: newly created source/doc/test files need an exact reviewed exception and any required parent directory exception. Explicit ignores follow the allowlist. Run .\review-publication.ps1 before staging; inspect its exact candidate list and Git index mismatch counts. It is not a content scan, and ignore rules do not remove already tracked files. Manually review staged data, path safety, binaries/embedded resources, all histories and commit author/committer privacy before each release. Never force-add ignored artifacts.
 

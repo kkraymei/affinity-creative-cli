@@ -49,7 +49,11 @@ internal static class McpWire {
             if(response.StatusCode!=HttpStatusCode.OK||
                !IsSseContentType(response.ContentType))
                 throw Bad("Server did not return a successful SSE response.");
-            reader=new StreamReader(response.GetResponseStream(),new UTF8Encoding(false,true),false,4096);
+            var body=response.GetResponseStream();
+#if AFFINITY_MAC
+            body=new Mac.DeadlineStream(body,()=>milliseconds-watch.ElapsedMilliseconds);
+#endif
+            reader=new StreamReader(body,new UTF8Encoding(false,true),false,4096);
             var s=new Session(address,reader,verifyOwner,watch,milliseconds);
             return action(s);
         }catch(WebException ex){

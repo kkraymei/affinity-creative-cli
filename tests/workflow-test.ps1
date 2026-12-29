@@ -1,16 +1,16 @@
 $ErrorActionPreference='Stop'
-$root=(Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName;$exe=Join-Path $root 'affinity.exe'
+$root=(Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName;$exe=Join-Path $root $(if($IsMacOS){'affinity'}else{'affinity.exe'})
 $artifact=Join-Path $root '.artifacts';$runs=Join-Path $artifact 'tests'
 foreach($dir in @($root,$artifact,$runs)){
- if(Test-Path -LiteralPath $dir){$i=Get-Item -LiteralPath $dir;if(!$i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe workflow test directory'}}
+ if(Test-Path -LiteralPath $dir){$i=Get-Item -LiteralPath $dir -Force;if(!$i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe workflow test directory'}}
  else{[void][IO.Directory]::CreateDirectory($dir)}
 }
 $work=Join-Path $runs ('workflow-'+[Guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($work)
-$enc=[Text.UTF8Encoding]::new($false);$c=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if(!(Test-Path -LiteralPath $c)){$c=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'}
+$enc=[Text.UTF8Encoding]::new($false);$c=if($IsMacOS){$null}else{Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'}
+if(!$IsMacOS -and !(Test-Path -LiteralPath $c)){$c=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'}
 $fixture=Join-Path $work 'workflow-fixture.exe'
 $src='App.cs','SafeIO.cs','Assets.cs','Products.cs','McpOwner.cs','McpWire.cs','NativeOps.cs','WorkflowOps.cs','V2Batch.cs','CommandInfo.cs','tests\WorkflowFixture.cs'|ForEach-Object{Join-Path $root $_}
-& $c /nologo /target:exe /main:WorkflowFixture /r:System.Core.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Web.Extensions.dll ("/out:"+$fixture) ("/resource:"+(Join-Path $root "Workflow.js")+",Affinity.Workflow.js") $src
+if($IsMacOS){& (Join-Path $root 'build.sh') --fixture WorkflowFixture $fixture|Out-Null}else{& $c /nologo /target:exe /main:WorkflowFixture /r:System.Core.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Web.Extensions.dll ("/out:"+$fixture) ("/resource:"+(Join-Path $root "Workflow.js")+",Affinity.Workflow.js") $src}
 if($LASTEXITCODE -ne 0){throw 'Workflow fixture compilation failed'}
 $doc=Join-Path $work 'synthetic source.af';[IO.File]::WriteAllText($doc,'synthetic no-native-content',$enc)
 $sourceHash=(Get-FileHash -LiteralPath $doc).Hash
@@ -114,6 +114,8 @@ foreach($case in @(
  $m=BeginMock $case.mode
  try{$opts=OutArgs ($case.mode+'/output.png');$p=Native $m $doc 'doc export-png' $opts;$e=Native $m $doc 'doc export-png' $opts 2 $p.result.planHash;Check ($case.mode+' refuses false export success, preserve output directory') ($e.code -eq $case.code -and $e.delivered -and (Test-Path -LiteralPath (Join-Path $work $case.mode)))}finally{EndMock $m}
 }
+$m=BeginMock 'extraFile'
+try{$opts=OutArgs 'extra-save/copy.af';$p=Native $m $doc 'doc save-copy' $opts;$e=Native $m $doc 'doc save-copy' $opts 2 $p.result.planHash;Check 'unexpected file beside a saved copy is still refused' ($e.code -eq 'native_output_uncertain' -and $e.delivered)}finally{EndMock $m}
 $pictures=[Environment]::GetFolderPath('MyPictures')
 $v=Call $exe @('doc','render','--document',$doc,'--out','affinity-test-preview-only/image.jpg')
 Check 'render defaults to the Windows Pictures folder, preview writes nothing' ($v.preview -and $v.outputs[0] -eq (Join-Path $pictures 'affinity-test-preview-only\image.jpg') -and !(Test-Path -LiteralPath (Join-Path $pictures 'affinity-test-preview-only')))
@@ -147,6 +149,11 @@ foreach($mode in 'richText','linkedText','partialStory','nonCharText'){
  $m=BeginMock $mode
  try{$e=Native $m $doc 'text replace' @('--node','0/1','--text','New title') 2;Check ($mode+' refused before mutation') ($e.code -eq 'native_node_unsupported' -and !$e.delivered)}finally{EndMock $m}
 }
+$mixed=[string][char]0x65B0+[char]0x6807+[char]0x9898+' New'
+$m=BeginMock 'scriptSplit'
+try{$opts=@('--node','0/1','--text',$mixed);$p=Native $m $doc 'text replace' $opts;$a=Native $m $doc 'text replace' $opts 0 $p.result.planHash;Check 'text split by writing system with one style accepted' ($a.delivered -and $a.result.resultValue -ceq $mixed)}finally{EndMock $m}
+$m=BeginMock 'splitDrift'
+try{$opts=@('--node','0/1','--text',$mixed);$p=Native $m $doc 'text replace' $opts;$e=Native $m $doc 'text replace' $opts 2 $p.result.planHash;Check 'text split with a changed style refused' ($e.code -eq 'native_mutation_uncertain' -and $e.delivered)}finally{EndMock $m}
 $m=BeginMock 'styleDrift'
 try{$opts=@('--node','0/1','--text','New title');$p=Native $m $doc 'text replace' $opts;$e=Native $m $doc 'text replace' $opts 2 $p.result.planHash;Check 'post-edit font size drift refuses false text formatting success' ($e.code -eq 'native_mutation_uncertain' -and $e.delivered)}finally{EndMock $m}
 Check 'source synthetic original unchanged' ((Get-FileHash -LiteralPath $doc).Hash -eq $sourceHash)

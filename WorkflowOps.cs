@@ -29,10 +29,10 @@ internal static class WorkflowOps {
         throw App.Fail("unsupported","Unreviewed workflow command.");
     }
     static string Need(Dictionary<string,string>d,string k){string v;if(!d.TryGetValue(k,out v))throw App.Fail("missing_argument","Required: "+k);return v;}
-    // The user's own Windows Pictures folder, wherever Windows says it is.
+    // The user's own Pictures folder, wherever the system says it is.
     static string Pictures(){
         string p=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        if(String.IsNullOrEmpty(p)||!Directory.Exists(p))throw App.Fail("workspace_missing","Windows reports no Pictures folder; choose one with --workspace.");
+        if(String.IsNullOrEmpty(p)||!Directory.Exists(p))throw App.Fail("workspace_missing",HostText.NoPictures);
         return p;
     }
     static string Limited(string s,int max,string label){if(String.IsNullOrEmpty(s)||s.Length>max||s.Any(Char.IsControl))throw App.Fail("invalid_argument",label+" must be bounded single-line text.");return s;}
@@ -74,7 +74,7 @@ internal static class WorkflowOps {
     static string Body(){
         using(var f=Assembly.GetExecutingAssembly().GetManifestResourceStream("Affinity.Workflow.js")){
             if(f==null)throw new IOException("Embedded SDK recipe missing.");
-            using(var r=new StreamReader(f,SafeIO.Utf))return r.ReadToEnd().Replace("\r\n","\n").Replace("\r","\n");
+            using(var r=new StreamReader(f,SafeIO.Utf))return SafeIO.HostScript(r.ReadToEnd().Replace("\r\n","\n").Replace("\r","\n"));
         }
     }
     internal static string Source(NativeRequest req,string nonce,string expected){
@@ -253,16 +253,23 @@ internal static class RenderReply {
     }
 }
 internal static class OutputSafety {
+#if AFFINITY_MAC
+    static bool CreateNew(string name){return Mac.CreateNewDirectory(name);}
+    internal static string[] Entries(string folder){return Mac.Entries(folder);}
+#else
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true)]
     static extern bool CreateDirectoryW(string name,IntPtr security);
+    static bool CreateNew(string name){return CreateDirectoryW(name,IntPtr.Zero);}
+    internal static string[] Entries(string folder){return Directory.GetFileSystemEntries(folder);}
+#endif
     internal static string NewDestination(string workspace,string relative,string ext){
         string root=SafeIO.Local(workspace);
         if(!Directory.Exists(root)||Path.IsPathRooted(relative))throw App.Fail("invalid_output","Choose an existing workspace and relative NEW-FOLDER/file output.");
-        var parts=relative.Replace('/','\\').Split('\\');
+        var parts=relative.Replace('\\','/').Split('/');
         if(parts.Length!=2||parts.Any(x=>String.IsNullOrWhiteSpace(x)||x=="."||x==".."))
             throw App.Fail("invalid_output","Output must be exactly NEW-FOLDER/file inside the selected workspace.");
         string dest=SafeIO.Local(Path.Combine(root,relative));
-        if(!dest.StartsWith(root.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase)||!String.Equals(Path.GetExtension(dest),ext,StringComparison.OrdinalIgnoreCase))
+        if(!dest.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||!String.Equals(Path.GetExtension(dest),ext,StringComparison.OrdinalIgnoreCase))
             throw App.Fail("invalid_output","Output must be a "+ext+" file inside the selected workspace.");
         CheckNew(dest);return dest;
     }
@@ -273,12 +280,16 @@ internal static class OutputSafety {
     }
     internal static void Reserve(string path){
         CheckNew(path);var parent=Path.GetDirectoryName(path);
-        if(!CreateDirectoryW(parent,IntPtr.Zero))throw App.Fail("output_reservation_failed","Could not exclusively create the approved new output directory.");
+        if(!CreateNew(parent))throw App.Fail("output_reservation_failed","Could not exclusively create the approved new output directory.");
         SafeIO.Local(path);if(Directory.EnumerateFileSystemEntries(parent).Any())throw App.Fail("output_reservation_failed","New output directory is not empty. No host write dispatched.");
     }
     internal static object Verify(string path,bool png){
         path=SafeIO.Local(path);
-        string dir=Path.GetDirectoryName(path);var files=Directory.GetFileSystemEntries(dir);
+        string dir=Path.GetDirectoryName(path);var files=Entries(dir);
+#if AFFINITY_MAC
+        // Affinity keeps a small lock file beside a document it has open, and a saved copy is open. Only that exact name is expected.
+        if(!png)files=files.Where(x=>x!=path+"~lock~"||new FileInfo(x).Length>4096).ToArray();
+#endif
         if(files.Length!=1||!String.Equals(files[0],path,StringComparison.OrdinalIgnoreCase)||!File.Exists(path))
             throw App.Fail("native_output_uncertain","Expected exactly one output file; preserve folder and inspect.");
         var f=new FileInfo(path);if(f.Length<=0||f.Length>256L*1024*1024)throw App.Fail("native_output_uncertain","Output byte length invalid.");

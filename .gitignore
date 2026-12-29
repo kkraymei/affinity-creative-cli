@@ -15,6 +15,12 @@
 !/V2Batch.cs
 !/CommandInfo.cs
 !/build.ps1
+!/build.sh
+!/mac/
+/mac/*
+!/mac/affinity.csproj
+!/mac/MacPlatform.cs
+!/mac/JsonCompat.cs
 !/review-publication.ps1
 !/README.md
 !/README.en.md
@@ -36,6 +42,8 @@
 !/tests/workflow-mock.js
 !/tests/workflow-test.ps1
 !/tests/v2-test.ps1
+!/tests/MacFixture.cs
+!/tests/mac-test.ps1
 !/skills/
 /skills/*
 !/skills/affinity-creative-cli/
@@ -46,6 +54,7 @@
 /.local/
 /.artifacts/
 /affinity.exe
+/affinity
 /tests/work/
 /build/
 /dist/

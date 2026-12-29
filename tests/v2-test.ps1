@@ -1,14 +1,19 @@
 $ErrorActionPreference='Stop'
-$root=(Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName;$exe=Join-Path $root 'affinity.exe'
+$root=(Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName;$exe=Join-Path $root $(if($IsMacOS){'affinity'}else{'affinity.exe'})
 $artifact=Join-Path $root '.artifacts';$runs=Join-Path $artifact 'tests'
 foreach($dir in @($root,$artifact,$runs)){
- if(Test-Path -LiteralPath $dir){$i=Get-Item -LiteralPath $dir;if(!$i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe V2 fixture directory'}}
+ if(Test-Path -LiteralPath $dir){$i=Get-Item -LiteralPath $dir -Force;if(!$i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unsafe V2 fixture directory'}}
  else{[void][IO.Directory]::CreateDirectory($dir)}
 }
 $work=Join-Path $runs ('v2-'+[Guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($work)
 $enc=[Text.UTF8Encoding]::new($false);$script:passed=@()
-Add-Type -AssemblyName System.Drawing
+if(!$IsMacOS){Add-Type -AssemblyName System.Drawing}
 function ImageFixture([string]$path,[string]$kind='png'){
+ # System.Drawing is Windows-only; the same kind of 2x2 synthetic picture as fixed bytes.
+ if($IsMacOS){
+  $data=if($kind -eq 'jpg'){'/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABNAAEBAAAAAAAAAAAAAAAAAAAABgEBAQEAAAAAAAAAAAAAAAAAAAYHEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgAAgACAwESAAISAAMSAP/aAAwDAQACEQMRAD8AixJjfx//2Q=='}else{'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADUlEQVR4nGP4z4AA/wEOAAH/OF9wGgAAAABJRU5ErkJggg=='}
+  [IO.File]::WriteAllBytes($path,[Convert]::FromBase64String($data));return
+ }
  $b=[Drawing.Bitmap]::new(2,2)
  try{$b.SetPixel(0,0,[Drawing.Color]::Red);$b.SetPixel(1,1,[Drawing.Color]::Blue)
   if($kind -eq 'jpg'){$b.Save($path,[Drawing.Imaging.ImageFormat]::Jpeg)}

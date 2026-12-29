@@ -97,7 +97,7 @@ internal static class V2Batch {
             }catch(Exception e){var fault=e as Fault;failed.Add(i.source);items.Add(new {input=i.source,output=i.output,status="failed",code=fault==null?"verification_failed":fault.Code});}
         }
         var expected=new HashSet<string>(p.items.Select(i=>i.output),StringComparer.OrdinalIgnoreCase);
-        int extra=Directory.GetFileSystemEntries(p.outputDir).Count(x=>!expected.Contains(x));
+        int extra=OutputSafety.Entries(p.outputDir).Count(x=>!expected.Contains(x));
         bool complete=failed.Count==0&&extra==0;bool partial=ok.Count>0&&failed.Count>0;
         exit=complete?0:partial?3:1;
         return new {command="v2 batch-check",schemaVersion=1,preview=false,outputs=ok,failed=failed,items=items,partial=partial,

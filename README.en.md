@@ -1,10 +1,36 @@
-# Affinity Creative CLI · Windows · v1.1.0
+# Affinity Creative CLI · Windows / macOS · v1.1.0
 
 [中文说明](README.md) · [Verification](VERIFICATION.md) · [Data boundaries](PROJECT-LAYOUT.md) · [Changelog](CHANGELOG.md)
 
 **v1.1.0.** This release adds doc render, which renders one spread to a JPEG, and reports a file access refusal by Affinity clearly, without changing approval hashes or host permission boundaries. Real Windows evidence covers normal unified Affinity launch, a disposable SVG observed in the host, and successful local MCP initialize/version, 11-tool catalog, and two fixed SDK input schemas. On a disposable synthetic document in the actual host, document and layer reads, one approved layer rename, one Undo step and one doc render (sampled pixels correct, document unchanged) have been accepted. Save-copy, reopening, PNG export, text replacement and the other edits remain **unverified on the actual host**. The fixed SDK operations are experimental, supported by reviewed SDK signatures and synthetic tests, not a blanket native feature claim. No verified V2 native SDK or fully host-free native rendering.
 
-A local, offline companion for unified Affinity first, with explicit Affinity Photo 2, Designer 2 and Publisher 2 adapters. Build from source on Windows; no installer or background service is required. See [project/data layout](PROJECT-LAYOUT.md) for publication boundaries. See [中文说明](README.md) and [verification boundaries](VERIFICATION.md).
+## macOS
+
+The rest of this page uses Windows examples. Commands, approvals and JSON results are the same on macOS; use `./affinity` instead of `.\affinity.exe`. Building needs the .NET SDK 8 or later (for example `brew install dotnet`); the result is one self-contained file for Apple silicon or Intel.
+
+~~~bash
+./build.sh
+./affinity doctor
+./affinity mcp-status
+# Enable the Model Context Protocol server in Affinity's settings, then restart Affinity: it only starts listening at launch.
+./affinity mcp-tools --connect
+~~~
+
+* Applications are found through Launch Services and must carry the expected bundle identifier and a valid Apple code signature; unified Affinity must also be signed by Canva's developer team.
+* The MCP listener must belong to a running, signature-verified Affinity process of the current user. A listener of another user reads as not_listening.
+* open and launch use Launch Services only (file-contract). launch-argument is refused.
+* Symbolic links, network volumes, backslashes and resource-fork names are refused. /tmp, /var and /etc resolve to /private.
+* save-copy and export-png need Affinity's Desktop file permission, as on Windows, so choose a --workspace on the Desktop.
+
+**Verified:** discovery, signatures, listener ownership, paths, locking and publishing against real macOS interfaces. On a live Affinity 3.3.4, each of these was accepted once with a disposable synthetic document: launch, opening an SVG and an .af, tool catalog, document/layer/selection reads, alignment, rename, visibility, fill, text replacement, one Undo step, render, save-copy, reopening and PNG export (sampled pixels correct, original file unchanged). This is no guarantee for complex documents, so start with a disposable one.
+
+**Not verified:** the refusal without Affinity's Desktop file permission, Affinity 2 on macOS, and the Intel build on Intel hardware. text replace can write mixed Chinese and Latin text, but refuses to replace text that is already mixed, because Affinity splits it into several runs.
+
+Tests need PowerShell 7 and Node.js: `for t in test mcp-test native-test workflow-test v2-test mac-test; do pwsh -NoProfile -File tests/$t.ps1; done`
+
+## Overview
+
+A local, offline companion for unified Affinity first, with explicit Affinity Photo 2, Designer 2 and Publisher 2 adapters. Build from source; no installer or background service is required. See [project/data layout](PROJECT-LAYOUT.md) for publication boundaries. See [中文说明](README.md) and [verification boundaries](VERIFICATION.md).
 
 ~~~powershell
 .\build.ps1
@@ -21,7 +47,7 @@ The last two commands are previews. Review the destination and planHash. Repeat 
 * **script --recipe audit|align-x** emits original JavaScript for the unified app's SDK. Audit reports selected centers; align-x aligns selected centers to the leftmost center X in one undoable group. Review the source, paste it into the host's Script Editor, and run on selected simple, separate objects in a test document. No network or file permission is required by the recipes. Do not execute the .js by double-clicking it. V2 is not offered these recipes.
 * **launch / open --file PATH** default to unified; pass --product photo2, designer2 or publisher2 for V2. These commands preview Windows app activation. Actual activation needs a matching approval and --desktop. --headless forbids dispatch. An accepted request only means submitted; never assume the host loaded/rendered a file. No mouse control.
 * **export / batch / run-script** report a capability boundary instead of fabricating native results. Generic native rendering/export, unattended batch rendering and blanket script execution remain unsupported; see the bounded fixed PNG export below. The experimental fixed SDK adapter below is distinct from the vendor-supported Claude connector.
-* Discovery is limited to the current user's registered Windows MSIX packages. No claim for MSI/EXE packages or other operating systems.
+* On Windows, discovery is limited to the current user's registered MSIX packages. No claim for MSI/EXE packages.
 
 ## Experimental read-only MCP discovery (unified only)
 

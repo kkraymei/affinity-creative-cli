@@ -1,4 +1,5 @@
 $ErrorActionPreference='Stop'
+if($IsMacOS){& (Join-Path $PSScriptRoot 'build.sh');exit $LASTEXITCODE}
 $root=(Get-Item -LiteralPath $PSScriptRoot).FullName
 function Require-Directory([string]$path){
     if(Test-Path -LiteralPath $path){

@@ -72,16 +72,25 @@ const {SolidFill}=require('/fills.js');
     return rows;
   }  // Limit the editing contract to genuinely single-run, unlinked, ordinary-character art text.
   // The documented split-story model has shared stories and separate glyph/paragraph runs.
-  function simpleText(n){
+  // afterEdit: Affinity may split one style into adjacent runs by writing system (for example Chinese and Latin).
+  function simpleText(n,afterEdit){
     if(kind(n)!=='artText'||typeof n.text!=='string'||n.text.length<1||n.text.length>4096||
        /[\u0000-\u001f\u007f\ufffc\u2028\u2029]/.test(n.text)||!n.story||!n.storyInterface||
        n.storyInterface.isMultiFrameTextFlow!==false)fail('node_unsupported');
+    // Real Affinity counts the closing paragraph mark in the range but not in the story length.
     const story=n.story,range=n.storyRange;
-    if(!Number.isSafeInteger(story.length)||story.length<1||story.length>4096||!range||range.begin!==0||range.end!==story.length)fail('node_unsupported');
+    if(!Number.isSafeInteger(story.length)||story.length<1||story.length>4096||!range||range.begin!==0||
+       range.end!==story.length&&range.end!==story.length+1)fail('node_unsupported');
     const g=story.getGlyphAttRunsFrom(0).toArray(),p=story.getParagraphAttRunsFrom(0).toArray();
-    if(g.length!==1||p.length!==1||g[0].begin!==0||p[0].begin!==0||g[0].end!==story.length||p[0].end!==story.length)fail('node_unsupported');
+    if(g.length<1||g.length>(afterEdit?512:1)||p.length!==1||p[0].begin!==0||p[0].end!==story.length||
+       g.some((r,i)=>r.begin!==(i?g[i-1].end:0))||g[g.length-1].end!==story.length)fail('node_unsupported');
     for(let i=0;i<story.length;i++){const glyph=story.getGlyph(i);if(!glyph||glyph.isCharGlyph!==true)fail('node_unsupported');}
-    const a=g[0].glyphAtts,b=p[0].paragraphAtts,fill=a.brushFill.fill;
+    const styles=g.map(r=>runStyle(r.glyphAtts,p[0].paragraphAtts)),first=JSON.stringify(styles[0]);
+    if(styles.some(s=>JSON.stringify(s)!==first))fail('node_unsupported');
+    return styles[0];
+  }
+  function runStyle(a,b){
+    const fill=a.brushFill.fill;
     if(!(fill instanceof SolidFill))fail('node_unsupported');
     const rgb=fill.colour.rgba8;
     const style={font:a.font.postscriptName,family:a.font.familyName,glyphStyle:a.styleName,paragraphStyle:b.styleName,
@@ -174,7 +183,7 @@ const {SolidFill}=require('/fills.js');
     if(OP==='layer rename'){result=readName(changed);if(result!==PARAMS.name)fail('mutation_uncertain');}
     else if(OP==='layer visibility'){result=readVisible(changed);if(result!==PARAMS.visible)fail('mutation_uncertain');}
     else if(OP==='shape fill'){result=color(changed);if(JSON.stringify(result)!==JSON.stringify(PARAMS.rgb.concat([255])))fail('mutation_uncertain');}
-    else {result=changed.text;const style=simpleText(changed);if(result!==PARAMS.text||JSON.stringify(style)!==JSON.stringify(snap.textStyle))fail('mutation_uncertain');emit({ok:true,operation:OP,value:result,dirty:true,textStyle:style});return;}
+    else {result=changed.text;const style=simpleText(changed,true);if(result!==PARAMS.text||JSON.stringify(style)!==JSON.stringify(snap.textStyle))fail('mutation_uncertain');emit({ok:true,operation:OP,value:result,dirty:true,textStyle:style});return;}
     emit({ok:true,operation:OP,value:result,dirty:true});
   }catch(e){
     const text=e&&typeof e.message==='string'?e.message:'';
