@@ -28,6 +28,9 @@
 !/VERIFICATION.md
 # Internal handoff notes are not public release files.
 !/CHANGELOG.md
+!/docs/
+/docs/*
+!/docs/overview.svg
 !/tests/
 /tests/*
 !/tests/test.ps1

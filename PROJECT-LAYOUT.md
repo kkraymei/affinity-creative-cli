@@ -5,7 +5,7 @@ The source of Affinity Creative CLI is separated from generated development outp
 | Category | Locations | Git |
 |---|---|---|
 | Source and reproducible build | App.cs, Products.cs, SafeIO.cs, Assets.cs, McpOwner.cs, McpWire.cs, NativeOps.cs, WorkflowOps.cs, Workflow.js, V2Batch.cs, CommandInfo.cs, build.ps1; macOS: build.sh, mac/affinity.csproj, mac/MacPlatform.cs, mac/JsonCompat.cs | Reviewed allowlist |
-| Public documentation and maintenance | README.md, README.en.md, VERIFICATION.md, PROJECT-LAYOUT.md, CHANGELOG.md, review-publication.ps1, skills/affinity-creative-cli/SKILL.md | Reviewed allowlist |
+| Public documentation and maintenance | README.md, README.en.md, VERIFICATION.md, PROJECT-LAYOUT.md, CHANGELOG.md, docs/overview.svg, review-publication.ps1, skills/affinity-creative-cli/SKILL.md | Reviewed allowlist |
 | Synthetic fixture generators | The exact listed tests/*.ps1, tests/*.cs and tests/*.js | Reviewed allowlist |
 | Build and generated local test files | affinity.exe, affinity, .artifacts/dotnet/, .artifacts/build/, .artifacts/tests/, .artifacts/live-tests/, .artifacts/logs/ | Never track |
 | SDK reference cache and local environment | .artifacts/sdk-reference/, .artifacts/cache/, .local/verification.md | Never track; official SDK archive is not redistributed |
