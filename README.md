@@ -6,7 +6,17 @@ Generate SVG palettes without opening Affinity. Connect to the unified Windows a
 
 [Windows v1.0.0 EXE](https://github.com/kkraymei/affinity-creative-cli/releases/tag/v1.0.0) · [v1.1.0 源码 / Source](https://github.com/kkraymei/affinity-creative-cli/archive/refs/tags/v1.1.0.zip) · [English](README.en.md) · [技术验证](VERIFICATION.md) · [隐私边界](PROJECT-LAYOUT.md) · [版本说明](CHANGELOG.md)
 
+**关联项目 / Related CLIs** · [Adobe Creative CLI](https://github.com/kkraymei/adobe-creative-cli) · [DJI Studio CLI](https://github.com/kkraymei/dji-studio-cli) · [Sony Imaging Edge CLI](https://github.com/kkraymei/sony-imaging-edge-cli)
+
 ![用三个十六进制色值生成 SVG 色板的示例。Sample palette for the command below.](docs/overview.svg)
+
+## 配套工作流 / Companion workflows
+
+| 项目 / CLI | 文件与操作 / Workflow |
+| --- | --- |
+| [Sony Imaging Edge CLI](https://github.com/kkraymei/sony-imaging-edge-cli) | 用 Sony Edit 将 ARW 显影为 TIFF 或 JPEG，再用 `affinity.exe open` 预览打开计划。 / Develop an ARW in Sony Edit, then preview opening the TIFF or JPEG in Affinity. |
+| [Adobe Creative CLI](https://github.com/kkraymei/adobe-creative-cli) | 在 Windows 运行 `adobe affinity doctor` 检查配置，再从 Adobe Flow 调用 Affinity。 / Check the Windows setup with `adobe affinity doctor` before using Affinity in Adobe Flow. |
+| [DJI Studio CLI](https://github.com/kkraymei/dji-studio-cli) | 用 DJI Studio CLI 导出粗剪时间线，在 Affinity 中制作片头并导出 PNG，将两者分别导入 Premiere。 / Export a title card from Affinity as a PNG. Import it into Premiere alongside the rough-cut XML from DJI Studio CLI. |
 
 ## 选择入口
 

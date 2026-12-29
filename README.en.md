@@ -4,6 +4,8 @@
 
 [Windows v1.0.0 executable](https://github.com/kkraymei/affinity-creative-cli/releases/tag/v1.0.0) · [v1.1.0 source](https://github.com/kkraymei/affinity-creative-cli/archive/refs/tags/v1.1.0.zip) · [中文说明](README.md) · [Verification](VERIFICATION.md) · [Data boundaries](PROJECT-LAYOUT.md) · [Changelog](CHANGELOG.md)
 
+**Related CLIs** · [Adobe Creative CLI](https://github.com/kkraymei/adobe-creative-cli) · [DJI Studio CLI](https://github.com/kkraymei/dji-studio-cli) · [Sony Imaging Edge CLI](https://github.com/kkraymei/sony-imaging-edge-cli)
+
 ![Example SVG palette from three hex colors](docs/overview.svg)
 
 **Which version do I need?** The published Windows executable is v1.0.0. For `doc render`, build the v1.1.0 source with `.\build.ps1`. Affinity 2 users can prepare batch lists and check interchange files. The local MCP and SDK commands target the newer unified app.
