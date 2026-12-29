@@ -1,8 +1,14 @@
-# Affinity Creative CLI · Windows / macOS · v1.1.0
+# Affinity Creative CLI
 
-[中文说明](README.md) · [Verification](VERIFICATION.md) · [Data boundaries](PROJECT-LAYOUT.md) · [Changelog](CHANGELOG.md)
+**Start with a palette or inspect a real document.** Build an SVG color sheet and check SVG metadata without a host. With unified Affinity running on Windows or macOS, inspect the layer tree, review a proposed change and render a JPEG proof of one spread.
 
-**v1.1.0.** This release adds doc render, which renders one spread to a JPEG, and reports a file access refusal by Affinity clearly, without changing approval hashes or host permission boundaries. Real Windows evidence covers normal unified Affinity launch, a disposable SVG observed in the host, and successful local MCP initialize/version, 11-tool catalog, and two fixed SDK input schemas. On a disposable synthetic document in the actual host, document and layer reads, one approved layer rename, one Undo step and one doc render (sampled pixels correct, document unchanged) have been accepted. Save-copy, reopening, PNG export, text replacement and the other edits remain **unverified on the actual host**. The fixed SDK operations are experimental, supported by reviewed SDK signatures and synthetic tests, not a blanket native feature claim. No verified V2 native SDK or fully host-free native rendering.
+[Windows v1.0.0 executable](https://github.com/kkraymei/affinity-creative-cli/releases/tag/v1.0.0) · [v1.1.0 source](https://github.com/kkraymei/affinity-creative-cli/archive/refs/tags/v1.1.0.zip) · [中文说明](README.md) · [Verification](VERIFICATION.md) · [Data boundaries](PROJECT-LAYOUT.md) · [Changelog](CHANGELOG.md)
+
+![Example SVG palette from three hex colors](docs/overview.svg)
+
+**Which version do I need?** The published Windows executable is v1.0.0. For `doc render`, build the v1.1.0 source with `.\build.ps1`. macOS support came after v1.1.0: build it from the `main` branch with `./build.sh`. Affinity 2 users can prepare batch lists and check interchange files. The local MCP and SDK commands target the newer unified app.
+
+**v1.1.0 source.** This version adds doc render, which renders one spread to a JPEG, and reports a file access refusal by Affinity clearly, without changing approval hashes or host permission boundaries. Real Windows evidence covers normal unified Affinity launch, a disposable SVG observed in the host, and successful local MCP initialize/version, 11-tool catalog, and two fixed SDK input schemas. On a disposable synthetic document in the actual host, document and layer reads, one approved layer rename, one Undo step and one doc render (sampled pixels correct, document unchanged) have been accepted. Save-copy, reopening, PNG export, text replacement and the other edits remain **unverified on the actual host**. The fixed SDK operations are experimental, supported by reviewed SDK signatures and synthetic tests, not a blanket native feature claim. No verified V2 native SDK or fully host-free native rendering.
 
 ## macOS
 

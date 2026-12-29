@@ -1,8 +1,23 @@
-# Affinity Creative CLI · Windows / macOS · v1.1.0
+# Affinity Creative CLI
 
-为 **Affinity by Canva（新版统一 Affinity）** 设计的独立 Windows / macOS 命令行工具，兼容 Affinity 2 Photo / Designer / Publisher 的产品识别、文件预检、启动/打开与部分工作流。默认使用新版统一 Affinity。CLI 提供 JSON、显式预览和计划哈希批准；不是 Canva、Serif 或 Affinity 官方 CLI。
+**在 Windows 或 macOS 上预检 SVG、生成色板，或从命令行检查 Affinity 文档和图层。** 需要改名或渲染预览时，先核对目标与计划，再批准执行。
 
-[English README](README.en.md) · [技术验证](VERIFICATION.md) · [目录及隐私边界](PROJECT-LAYOUT.md) · [版本说明](CHANGELOG.md)
+Generate SVG palettes without opening Affinity. Connect to the unified app on Windows or macOS to inspect layers, preview a rename or render one spread to JPEG using the experimental SDK.
+
+[Windows v1.0.0 EXE](https://github.com/kkraymei/affinity-creative-cli/releases/tag/v1.0.0) · [v1.1.0 源码 / Source](https://github.com/kkraymei/affinity-creative-cli/archive/refs/tags/v1.1.0.zip) · [English](README.en.md) · [技术验证](VERIFICATION.md) · [隐私边界](PROJECT-LAYOUT.md) · [版本说明](CHANGELOG.md)
+
+![用三个十六进制色值生成 SVG 色板的示例。Sample palette for the command below.](docs/overview.svg)
+
+## 选择入口
+
+| 你的任务 | 建议入口 | 条件 |
+| --- | --- | --- |
+| 生成上图的三色色板 | [构建并预览色板](#构建帮助与无宿主操作) | 不需要安装 Affinity |
+| 检查当前文档、选择或图层 | [本地 MCP 与固定 SDK](#新版本地-mcp-与固定-sdk) | 新版 Affinity by Canva 需运行并启用本地连接 |
+| 预览一个画布，包括未保存的修改 | [渲染 JPEG](#渲染图片) | 使用 v1.1.0 源码构建，需要新版宿主 |
+| 整理 Photo 2 批处理清单、检查交换文件 | [Affinity 2 配套流程](#affinity-2-配套流程) | 原生批处理由用户在 Photo 2 内执行 |
+
+**版本选择** · Releases 的现成 `affinity.exe` 为 v1.0.0。`doc render` 从 v1.1.0 开始提供，请下载对应源码并运行 `.\build.ps1`。macOS 版在 v1.1.0 之后加入，目前需从 `main` 分支源码运行 `./build.sh` 构建。本项目是独立工具，与 Canva、Serif 及 Affinity 官方无关联。
 
 > **macOS 用户请看 [macOS 版](#macos-版)。** 其余章节以 Windows 为例；命令、审批流程和 JSON 结果相同，把 `.\affinity.exe` 换成 `./affinity` 即可。
 
