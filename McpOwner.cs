@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+#if !AFFINITY_MAC
 using System.Security.Principal;
+#endif
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -25,6 +27,14 @@ internal static class McpOwner {
             throw App.Fail("invalid_mcp_endpoint","Invalid local MCP port.");
         return u;
     }
+#if AFFINITY_MAC
+    static List<Mac.Socket> Listen(bool ipv6,int port){return Mac.Listeners(port,ipv6);}
+    // Kernel-backed code identity of the listening process: publisher, identifier and current user.
+    static bool AffinityProcess(uint pid){return Mac.SignedProcess(pid,Product.UnifiedRequirement);}
+    // The running process proves more than an installation lookup, so none is needed.
+    static bool Registered(){return true;}
+#else
+    static List<Binding> Listen(bool ipv6,int port){return Listen(ipv6?23:2);}
     [DllImport("iphlpapi.dll")]static extern uint GetExtendedTcpTable(IntPtr data,ref uint size,bool sorted,int family,int tableClass,uint reserved);
     [DllImport("kernel32.dll",SetLastError=true)]static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int GetPackageFamilyName(IntPtr process,ref uint length,StringBuilder name);
@@ -75,17 +85,18 @@ internal static class McpOwner {
     // Listener address, port, PID, live package identity and user token are still read on every check.
     static bool unifiedRegistered;
     static bool Registered(){return unifiedRegistered||(unifiedRegistered=Product.Discover().Any(p=>p.id=="unified"&&p.registered));}
+#endif
     internal static McpListener Inspect(Uri u){
         var ipv6=u.HostNameType==UriHostNameType.IPv6;
         var result=new McpListener{endpoint=u.OriginalString,state="not_listening"};
-        var candidates=Listen(ipv6?23:2).Where(r=>r.port==u.Port).ToList();
+        var candidates=Listen(ipv6,u.Port).Where(r=>r.port==u.Port).ToList();
         var any=ipv6?IPAddress.IPv6Any:IPAddress.Any;
         var loop=ipv6?IPAddress.IPv6Loopback:IPAddress.Loopback;
         if(candidates.Any(r=>r.address.Equals(any))){result.state="wildcard_listener_refused";return result;}
         var local=candidates.Where(r=>r.address.Equals(loop)).ToArray();
         if(local.Length==0)return result;
         if(local.Length!=1){result.state="ambiguous_listener";return result;}
-        // Windows MSIX identity and user token must match, independently of an HTTP service name.
+        // The platform's code identity (Windows MSIX or macOS signature) and user must match, independently of an HTTP service name.
         if(!Registered()||!AffinityProcess(local[0].pid)){result.state="not_affinity_listener";return result;}
         result.pid=local[0].pid;result.state="affinity_listener";return result;
     }
@@ -97,7 +108,7 @@ internal static class McpOwner {
         if(allowed.Length==0){
             string code=candidates.Any(x=>x.state=="not_affinity_listener")?"not_affinity_listener":
                 candidates.Any(x=>x.state=="wildcard_listener_refused")?"wildcard_listener_refused":"mcp_unavailable";
-            throw App.Fail(code,"No verified current-user unified Affinity MSIX loopback listener. No HTTP request sent; do not start or enable the app automatically.");
+            throw App.Fail(code,"No verified "+HostText.ListenerOwner+" loopback listener. No HTTP request sent; do not start or enable the app automatically."+(code=="mcp_unavailable"?HostText.ListenerHint:""));
         }
         if(allowed.Select(x=>x.pid).Distinct().Count()!=1)throw App.Fail("ambiguous_listener","Multiple eligible processes. Select an explicit endpoint.");
         return allowed[0];

@@ -1,12 +1,12 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$exe=Join-Path $root 'affinity.exe';$enc=[Text.UTF8Encoding]::new($false)
+$exe=Join-Path $root $(if($IsMacOS){'affinity'}else{'affinity.exe'});$enc=[Text.UTF8Encoding]::new($false)
 # Scratch runs are separate from tracked test source; no machine-specific paths.
 $artifact=Join-Path $root '.artifacts'
 $testRuns=Join-Path $artifact 'tests'
 foreach($dir in @($root,$artifact,$testRuns)){
   if(Test-Path -LiteralPath $dir){
-    $existing=Get-Item -LiteralPath $dir
+    $existing=Get-Item -LiteralPath $dir -Force
     if(!$existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "Unsafe test directory: $dir"}
   }else{[void][IO.Directory]::CreateDirectory($dir)}
 }
@@ -69,14 +69,19 @@ foreach($recipe in @('audit','align-x')){
 }
 foreach($gate in @('export','batch','run-script')){Check ('native gate: '+$gate) ((Call @($gate,'--headless') 2).code -eq 'requires_desktop')}
 foreach($prod in $doc.products){
-  if(!$prod.registered){$skip+=@('MSIX absent: '+$prod.id);continue}
+  if(!$prod.registered){$skip+=@('Not installed: '+$prod.id);continue}
   $lp=Call @('launch','--product',$prod.id);Check ('launch preview: '+$prod.id) ($lp.preview -and !$lp.delivered -and $lp.requiredInteraction -eq 'human')
   $op=Call @('open','--product',$prod.id,'--file',$made.artifactPath);Check ('open preview: '+$prod.id) ($op.preview -and !$op.delivered -and $op.sha256 -eq $prev.artifactSha256)
   $alt=Call @('open','--product',$prod.id,'--file',$made.artifactPath,'--method','file-contract')
+  if($IsMacOS){
+    Check ('Launch Services open is the only macOS method: '+$prod.id) ($op.activationMethod -eq 'file-contract' -and $alt.planHash -eq $op.planHash -and !$op.fileOpenedVerified)
+    Check ('launch argument refused on macOS: '+$prod.id) ((Call @('open','--product',$prod.id,'--file',$made.artifactPath,'--method','launch-argument') 2).code -eq 'open_method_unsupported')
+    continue
+  }
   Check ('manifest-selected launch argument with explicit file-contract alternative: '+$prod.id) ($op.activationMethod -eq 'launch-argument' -and $alt.preview -and !$alt.delivered -and $alt.activationMethod -eq 'file-contract' -and !$alt.fileOpenedVerified -and $alt.planHash -ne $op.planHash)
 }
 Check 'unreviewed open method refused' ((Call @('open','--file',$made.artifactPath,'--method','shell') 2).code -eq 'invalid_open_method')
-if($doc.products[0].registered){
+if($doc.products[0].registered -and !$IsMacOS){
   $normal=@('open','--file',$made.artifactPath);$normalPlan=Call ($normal+@('--method','file-contract'))
   $alternative=$normal+@('--method','launch-argument');$altPlan=Call $alternative
   Check 'activation method is bound to approval' ((Call ($alternative+@('--apply','--approve',$normalPlan.planHash,'--headless')) 2).code -eq 'plan_not_approved')
@@ -93,5 +98,5 @@ if(Get-Command node -ErrorAction SilentlyContinue){
   if($LASTEXITCODE -ne 0){throw 'SDK fixture failed'}
   Check 'six SDK mock scenarios' ($v -eq '6 SDK fixture scenarios passed')
 }else{$skip+=@('Node optional SDK fixture')}
-Check 'no abandoned stage files' (@(Get-ChildItem -LiteralPath $work -Filter '.affinity-*.tmp').Count -eq 0)
+Check 'no abandoned stage files' (@(Get-ChildItem -LiteralPath $work -Force -Filter '.affinity-*.tmp').Count -eq 0)
 [ordered]@{passed=$checks.Count;checks=$checks;skipped=$skip;workspace=$work;hostLaunched=$false}|ConvertTo-Json -Depth 4

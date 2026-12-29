@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- macOS build of the shared sources. Use ../build.sh; Windows keeps using build.ps1 and its own compiler. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>affinity</AssemblyName>
+    <Version>1.1.0</Version>
+    <!-- Follow the installed SDK (8 or later) instead of requiring one exact version. -->
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <DefineConstants>$(DefineConstants);AFFINITY_MAC</DefineConstants>
+    <!-- Same language level as the Windows .NET Framework compiler, so shared files cannot drift away from it. -->
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoWarn>$(NoWarn);SYSLIB0014;CA1416;CS1701;CS1702</NoWarn>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <!-- One self-contained file, precompiled for a fast start. Only framework code is trimmed, never the CLI's own types. -->
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <TieredPGO>false</TieredPGO>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+  <!-- Synthetic test programs only; see tests/. -->
+  <PropertyGroup Condition="'$(AffinityFixture)' != ''">
+    <AssemblyName>$(AffinityFixture)</AssemblyName>
+    <StartupObject>$(AffinityFixture)</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../App.cs;../SafeIO.cs;../Assets.cs;../Products.cs;../McpOwner.cs;../McpWire.cs;../NativeOps.cs;../WorkflowOps.cs;../V2Batch.cs;../CommandInfo.cs;MacPlatform.cs;JsonCompat.cs" />
+    <Compile Include="../tests/$(AffinityFixture).cs" Condition="'$(AffinityFixture)' != ''" />
+    <EmbeddedResource Include="../Workflow.js" LogicalName="Affinity.Workflow.js" />
+    <!-- .NET would otherwise flock() every file it reads, which can collide with a document Affinity has open. -->
+    <RuntimeHostConfigurationOption Include="System.IO.DisableFileLocking" Value="true" />
+  </ItemGroup>
+</Project>

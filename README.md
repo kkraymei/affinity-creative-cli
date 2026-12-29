@@ -1,8 +1,8 @@
 # Affinity Creative CLI
 
-**在 Windows 上预检 SVG、生成色板，或从命令行检查 Affinity 文档和图层。** 需要改名或渲染预览时，先核对目标与计划，再批准执行。
+**在 Windows 或 macOS 上预检 SVG、生成色板，或从命令行检查 Affinity 文档和图层。** 需要改名或渲染预览时，先核对目标与计划，再批准执行。
 
-Generate SVG palettes without opening Affinity. Connect to the unified Windows app to inspect layers, preview a rename or render one spread to JPEG using the experimental SDK.
+Generate SVG palettes without opening Affinity. Connect to the unified app on Windows or macOS to inspect layers, preview a rename or render one spread to JPEG using the experimental SDK.
 
 [Windows v1.0.0 EXE](https://github.com/kkraymei/affinity-creative-cli/releases/tag/v1.0.0) · [v1.1.0 源码 / Source](https://github.com/kkraymei/affinity-creative-cli/archive/refs/tags/v1.1.0.zip) · [English](README.en.md) · [技术验证](VERIFICATION.md) · [隐私边界](PROJECT-LAYOUT.md) · [版本说明](CHANGELOG.md)
 
@@ -17,7 +17,9 @@ Generate SVG palettes without opening Affinity. Connect to the unified Windows a
 | 预览一个画布，包括未保存的修改 | [渲染 JPEG](#渲染图片) | 使用 v1.1.0 源码构建，需要新版宿主 |
 | 整理 Photo 2 批处理清单、检查交换文件 | [Affinity 2 配套流程](#affinity-2-配套流程) | 原生批处理由用户在 Photo 2 内执行 |
 
-**版本选择** · Releases 的现成 `affinity.exe` 为 v1.0.0。`doc render` 从 v1.1.0 开始提供，请下载对应源码并运行 `.\build.ps1`。本项目是独立工具，与 Canva、Serif 及 Affinity 官方无关联。
+**版本选择** · Releases 的现成 `affinity.exe` 为 v1.0.0。`doc render` 从 v1.1.0 开始提供，请下载对应源码并运行 `.\build.ps1`。macOS 版在 v1.1.0 之后加入，目前需从 `main` 分支源码运行 `./build.sh` 构建。本项目是独立工具，与 Canva、Serif 及 Affinity 官方无关联。
+
+> **macOS 用户请看 [macOS 版](#macos-版)。** 其余章节以 Windows 为例；命令、审批流程和 JSON 结果相同，把 `.\affinity.exe` 换成 `./affinity` 即可。
 
 ## 当前状态与功能边界
 
@@ -36,7 +38,48 @@ Generate SVG palettes without opening Affinity. Connect to the unified Windows a
 | doc render | 实验性渲染一个画布为 JPEG；需宿主，由 CLI 写文件，不需要 Affinity 的文件权限 | 不支持 |
 | v2 batch-plan / batch-check / interchange-check | 不适用 | Photo 2 官方手工批处理配套与三产品文件预检 |
 
-软件版本号是兼容性参考，不是全局硬性门槛；运行时核验实际产品与接口，不支持的命令单独报错。仅覆盖当前 Windows 用户的 MSIX 安装，未验证 MSI/EXE 安装、macOS 或 iPad。不存在已验证的完全无宿主原生渲染后端。
+软件版本号是兼容性参考，不是全局硬性门槛；运行时核验实际产品与接口，不支持的命令单独报错。Windows 仅覆盖当前用户的 MSIX 安装，未验证 MSI/EXE 安装或 iPad；macOS 的验证范围见下文。不存在已验证的完全无宿主原生渲染后端。
+
+## macOS 版
+
+需要 .NET SDK 8 或更高版本（仅构建时需要，例如 `brew install dotnet`），支持 Apple 芯片和 Intel。生成的 `affinity` 是单个文件，运行时不依赖 .NET。
+
+~~~bash
+./build.sh
+mkdir -p .local/output
+./affinity doctor
+./affinity palette --colors '264653,2A9D8F,E9C46A' --workspace .local/output --out sheet.svg
+# 核对 planHash 后，重复同一命令并加上 --apply --approve HASH_PREFIX
+~~~
+
+连接 Affinity：在 Affinity 的“设置 → 模型上下文协议”中启用服务，然后**重启 Affinity**（只在启动时开始监听），再执行：
+
+~~~bash
+./affinity mcp-status
+./affinity mcp-tools --connect
+./affinity layers inspect --document "$HOME/Desktop/disposable.af" --connect
+~~~
+
+与 Windows 的区别：
+
+| 项目 | macOS 的做法 |
+|---|---|
+| 识别应用 | 通过 Launch Services 查找，并校验 Bundle ID 与 Apple 代码签名；统一版还校验 Canva 的开发者团队 |
+| 连接 MCP | 监听进程必须属于当前用户，且运行中的代码签名确为 Affinity。其他用户的监听显示为 not_listening |
+| open / launch | 只有 Launch Services 一种方式（file-contract）；launch-argument 会被拒绝 |
+| 路径 | 拒绝符号链接、网络卷、反斜杠和资源分支；/tmp、/var、/etc 自动解析到 /private |
+| doc render 默认位置 | “图片”文件夹 |
+| 另存与 PNG 导出 | 与 Windows 相同，需要“访问桌面上的文件”，--workspace 应选桌面上的文件夹 |
+
+**验证范围：** 应用识别、签名校验、监听归属、路径、文件锁和发布均在真实 macOS 接口上测试。在真实的 Affinity 3.3.4 上，用一次性合成文档各验收过一次：启动、打开 SVG 和 .af、工具目录、读取文档/图层/选区、对齐、改名、显示/隐藏、填色、文字替换、单步撤销、渲染、另存、重新打开和 PNG 导出（抽样像素正确，原文件未变）。这不等于对复杂文档的保证，首次使用请用可丢弃的文档。
+
+**尚未验证：** 没有桌面文件权限时的报错、macOS 版 Affinity 2，以及 Intel 真机。text replace 可以写入中英混排，但已经混排的文字不能再次替换（Affinity 会把它拆成多段，CLI 会拒绝）。
+
+测试需要 PowerShell 7 和 Node.js：
+
+~~~bash
+for t in test mcp-test native-test workflow-test v2-test mac-test; do pwsh -NoProfile -File tests/$t.ps1; done
+~~~
 
 ## 构建、帮助与无宿主操作
 

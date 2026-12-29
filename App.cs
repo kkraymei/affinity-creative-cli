@@ -65,7 +65,7 @@ internal static class App{
             }throw Fail("unsupported","Unknown V2 workflow.");
         }
         if(c=="doctor"||c=="capabilities"){var o=Parse(args,c=="doctor"?"--headless":"--product --headless");var r=Result(c);
-            if(c=="doctor"){r["platform"]="windows";r["products"]=Product.Discover();r["discovery"]="Current-user MSIX package registry, not MSI/EXE installs.";r["hostContacted"]=false;}
+            if(c=="doctor"){r["platform"]=HostText.Platform;r["products"]=Product.Discover();r["discovery"]=HostText.Discovery;r["hostContacted"]=false;}
             else{var id=Get(o,"--product");r["products"]=id==null?Product.Discover().Select(x=>x.Capabilities()).ToArray():new[]{Pick(id).Capabilities()};}return Print(r);}
         if(new[]{"doc","selection","layers","layer","shape","text"}.Contains(c)){
             if(args.Length<2)throw Fail("missing_argument","Use help or describe for available fixed semantic commands.");
@@ -117,7 +117,7 @@ internal static class App{
             }
             var listeners=McpOwner.Discover(Get(d,"--endpoint"));var r=Result(c,c=="mcp-tools"&&!connect);
             r["listeners"]=listeners;r["hostContacted"]=false;r["interaction"]=connect?"host":"headless";
-            r["mcpBackend"]="Experimental legacy HTTP+SSE on explicit current-user MSIX-owned loopback; not a vendor-supported Windows CLI.";
+            r["mcpBackend"]=HostText.McpBackend;
             if(c=="mcp-tools"){
                 r["allowedMethods"]=new[]{"initialize","notifications/initialized","tools/list"};
                 r["toolCallsAllowed"]=false;r["requestedSchema"]=requestedSchema;
@@ -143,13 +143,13 @@ internal static class App{
             r["items"]=new[]{new {input=v,output=path,status=apply?"verified":"planned",error=(string)null}};
             if(c=="script")r["hostStep"]="Review and paste the source into Affinity's Script Editor. Run on a disposable document; not an .afscripts bundle.";
             if(apply)r["completion"]=new {stage="verified",meaning="Staged artifact hash matched before atomic no-overwrite publish."};return Print(r);}
-        if(c=="launch"||c=="open"){var d=Parse(args,"--product --apply --approve --desktop --headless"+(c=="open"?" --file --method":""));var p=Pick(Get(d,"--product","unified"));if(!p.registered)throw Fail("host_not_registered","Current-user MSIX registration not found.");
+        if(c=="launch"||c=="open"){var d=Parse(args,"--product --apply --approve --desktop --headless"+(c=="open"?" --file --method":""));var p=Pick(Get(d,"--product","unified"));if(!p.registered)throw Fail("host_not_registered",HostText.NotRegistered);
             string file=c=="open"?SafeIO.Local(Need(d,"--file")):null;string source=null;
             string method=c=="open"?Get(d,"--method"):"launch";
             if(c=="open"&&method!=null&&method!="file-contract"&&method!="launch-argument")throw Fail("invalid_open_method","Choose file-contract or launch-argument.");
-            if(file!=null){if(!File.Exists(file))throw Fail("file_missing","Input does not exist.");if(!CanOpen(Path.GetExtension(file).ToLowerInvariant(),p))throw Fail("unsupported_format","Extension not allowed on this generation.");bool manifestArgs=p.SupportsLaunchArgument(Path.GetExtension(file));if(method==null)method=manifestArgs?"launch-argument":"file-contract";if(method=="launch-argument"&&!manifestArgs)throw Fail("open_method_unsupported","Matching full-trust application, alias and extension not confirmed in installed package manifest.");source=SafeIO.HashFile(file);}
+            if(file!=null){if(!File.Exists(file))throw Fail("file_missing","Input does not exist.");if(!CanOpen(Path.GetExtension(file).ToLowerInvariant(),p))throw Fail("unsupported_format","Extension not allowed on this generation.");bool manifestArgs=p.SupportsLaunchArgument(Path.GetExtension(file));if(method==null)method=manifestArgs?"launch-argument":"file-contract";if(method=="launch-argument"&&!manifestArgs)throw Fail("open_method_unsupported",HostText.NoLaunchArgument);source=SafeIO.HashFile(file);}
             var h=SafeIO.Plan("affinity-cli/desktop/2",c,p.appId,p.version,file,source,method);bool apply=Approve(d,h);var r=Result(c,!apply);
-            r["requiredInteraction"]="human";r["product"]=p.id;r["file"]=file;r["sha256"]=source;r["planHash"]=h;r["activationMethod"]=method;r["backend"]="Windows app activation; no automatic fallback; document load/render not verified.";r["fileOpenedVerified"]=false;
+            r["requiredInteraction"]="human";r["product"]=p.id;r["file"]=file;r["sha256"]=source;r["planHash"]=h;r["activationMethod"]=method;r["backend"]=HostText.Activation;r["fileOpenedVerified"]=false;
             if(apply){
                 var limit=Environment.GetEnvironmentVariable("ADOBE_MAX_INTERACTION");if(d.ContainsKey("--headless")||!d.ContainsKey("--desktop")||!String.IsNullOrEmpty(limit)&&!String.Equals(limit,"human",StringComparison.OrdinalIgnoreCase))
                     throw Fail("interaction_blocked","Desktop apply needs --desktop and permission for human interaction. No host contacted.");

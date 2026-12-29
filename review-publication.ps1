@@ -6,7 +6,7 @@ if(!(Test-Path -LiteralPath $ignore -PathType Leaf)){throw '.gitignore missing'}
 $allowed=@(Get-Content -LiteralPath $ignore | Where-Object {$_ -cmatch '^!/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$'} | ForEach-Object {$_.Substring(2)} | Sort-Object -Unique)
 $missing=@();$unsafe=@()
 foreach($f in $allowed){
-    $p=Join-Path $root ($f.Replace('/','\'))
+    $p=Join-Path $root $(if($IsMacOS){$f}else{$f.Replace('/','\')})
     if(!(Test-Path -LiteralPath $p -PathType Leaf)){$missing+=@($f);continue}
     $here=$root
     foreach($part in $f.Split('/')){
@@ -28,7 +28,7 @@ if($hasGit){
         if($LASTEXITCODE -eq 0){$ruleMismatches++}
         elseif($LASTEXITCODE -ne 1){throw 'Git rule check failed'}
     }
-    foreach($p in @('affinity.exe','HANDOFF.md','HANDOFF-HISTORY.md','.local/private.json','.artifacts/tests/example.svg','unknown-source.cs','tests/work/example.svg','.env')){
+    foreach($p in @('affinity.exe','affinity','HANDOFF.md','HANDOFF-HISTORY.md','.local/private.json','.artifacts/tests/example.svg','unknown-source.cs','tests/work/example.svg','.env')){
         & git -C $root check-ignore --no-index --quiet -- $p
         if($LASTEXITCODE -eq 1){$ruleMismatches++}
         elseif($LASTEXITCODE -ne 0){throw 'Git rule check failed'}

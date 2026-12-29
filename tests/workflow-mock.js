@@ -18,12 +18,12 @@ const makeNode=(name,type,parent=null)=>{
     const glyphAtts={font:{postscriptName:'Synthetic-Regular',familyName:'Synthetic'},styleName:'',get height(){return height},characterSpacing:0,scaleX:1,scaleY:1,brushFill:{fill:new SolidFill([0,0,0,255])}};
     const paragraphAtts={styleName:'',alignXType:{value:0},leftIndent:0,rightIndent:0,spaceBefore:0,spaceAfter:0};
     n.storyInterface={isMultiFrameTextFlow:mode==='linkedText'};
-    Object.defineProperty(n,'storyRange',{get:()=>({begin:mode==='partialStory'?1:0,end:n.text.length})});
+    Object.defineProperty(n,'storyRange',{get:()=>({begin:mode==='partialStory'?1:0,end:n.text.length+1})});
     n.story={get length(){return n.text.length},
       getGlyph:i=>({isCharGlyph:mode!=='nonCharText'}),
-      getGlyphAttRunsFrom:()=>({toArray:()=>mode==='richText'?[{begin:0,end:1,glyphAtts},{begin:1,end:n.text.length,glyphAtts}]:[{begin:0,end:n.text.length,glyphAtts}]}),
+      getGlyphAttRunsFrom:()=>({toArray:()=>n.split?[{begin:0,end:3,glyphAtts},{begin:3,end:n.text.length,glyphAtts:mode==='splitDrift'?{...glyphAtts,height:20}:glyphAtts}]:mode==='richText'?[{begin:0,end:1,glyphAtts},{begin:1,end:n.text.length,glyphAtts}]:[{begin:0,end:n.text.length,glyphAtts}]}),
       getParagraphAttRunsFrom:()=>({toArray:()=>[{begin:0,end:n.text.length,paragraphAtts}]})};
-    n.setText=x=>{n.text=x;if(mode==='styleDrift')height=20;change()};
+    n.setText=x=>{n.text=x;n.split=mode==='scriptSplit'||mode==='splitDrift';if(mode==='styleDrift')height=20;change()};
   }
   return n;
 };
@@ -45,6 +45,9 @@ const document={path:mode==='wrongTarget'?source+'-other.af':source,isOpen:true,
   },
   saveAs(out){
     safeOut(out,'.af');fs.writeFileSync(out,'synthetic mock Affinity copy, not a native archive',{flag:'wx'});
+    // Observed on real macOS Affinity: a lock file appears beside the document it has open.
+    if(process.platform==='darwin')fs.writeFileSync(out+'~lock~','Lock fixture',{flag:'wx'});
+    if(mode==='extraFile')fs.writeFileSync(path.join(path.dirname(out),'unexpected.txt'),'fixture',{flag:'wx'});
     this.path=out;this.isDirty=false;saveCount++;
   },
   export(out,opts,area,size){

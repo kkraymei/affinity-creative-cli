@@ -1,7 +1,9 @@
 ---
 name: affinity-creative-cli
-description: Safely inspect documents, prepare SVG and unified SDK source, discover the local MCP catalog, use narrowly fixed target-bound native SDK commands, and preview Windows open/launch.
+description: Safely inspect documents, prepare SVG and unified SDK source, discover the local MCP catalog, use narrowly fixed target-bound native SDK commands, and preview open/launch on Windows or macOS.
 ---
+On macOS build with ./build.sh and use ./affinity wherever affinity.exe appears below. Same commands, approvals and stops. Differences: open/launch use Launch Services (file-contract) only; ownership means a signature-verified Affinity process of the current user instead of an MSIX package; the default render folder is Pictures. Enabling Affinity's MCP server needs an Affinity restart by the owner. On a live macOS host every fixed operation has been accepted once with a disposable synthetic document; statements below about a real host describe Windows. Complex documents remain unproven.
+
 1. Run affinity.exe doctor and capabilities. Choose unified unless V2 is requested.
 2. Use inspect, palette, or script without --apply first. Present target, operation, and planHash to the owner before applying. Never infer approval from the hash itself. Never overwrite.
 3. If no Affinity host contact is permitted, use --headless. Fixed native SDK operations need an already open authorised host; V2 has local preflight only. Do not substitute GUI automation or bypass permissions.

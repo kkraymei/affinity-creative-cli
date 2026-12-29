@@ -11,6 +11,19 @@ The Windows CLI prioritizes current unified Affinity, then V2 companion workflow
 
 **v1.1.0 release regression: 237/237 passed, zero skipped** (58 core, 38 MCP, 39 selection, 76 workflow, 26 V2). All five suites ran independently; no real host launch or manipulation. 精确版本及六种 SHA-256 边界测试均通过。
 
+## macOS edition (unreleased)
+
+Built and tested on macOS 27.3, Apple silicon, .NET SDK 11.0.101, with unified Affinity 3.3.4 installed. The test suites never start it.
+
+**Regression: 265/265 passed** (47 core, 38 MCP, 39 selection, 79 workflow, 26 V2, 36 macOS). The core count is lower than on Windows because Affinity 2 is not installed on the test machine and launch-argument checks do not apply; those three products are reported as skipped.
+
+- Real interfaces: discovery and signature of the installed application, refusal of an imitation bundle, code identity of running processes, listener ownership for IPv4, IPv6 and wildcard sockets, atomic publish, document lock including abrupt end, and Launch Services dispatch of a synthetic background application.
+- Live host, separately approved, disposable synthetic document in unified Affinity 3.3.4, each once: launch; opening an SVG and an .af; MCP 2025-11-25 with 11 tools and the three expected schemas; document, layer and selection reads; align-x; layer rename and visibility; shape fill; mixed Chinese/Latin text replacement; one Undo step; three render states; save-copy; reopening a saved copy; PNG export. Sampled pixels matched the edits exactly, the original file's digest never changed, and wrong approvals, a changed (dirty) document and a missing --include-unsaved were refused.
+- Found and fixed through the live host: Affinity's `~lock~` file beside a saved copy was reported as an unexpected file; the story range includes the closing paragraph mark, so every text replacement was refused; Affinity splits one style into runs by writing system. The two text fixes are in the shared recipe and have not been run on Windows.
+- The MCP server only starts listening when Affinity launches, so enabling it needs a restart.
+- **Unverified:** the refusal without Affinity's Desktop file permission, complex documents, Affinity 2 on macOS, and the Intel build on Intel hardware.
+- The Windows branch of the shared sources was compiled against .NET Framework 4.8 at C# 5 without errors. It was not run on Windows after this change.
+
 ## Reproduce the tests
 
 Windows PowerShell, Windows .NET Framework compiler and Node for independent fixtures. Run the commands from the source checkout:

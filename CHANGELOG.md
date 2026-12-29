@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — macOS support / macOS 支持
+
+- New native macOS edition built from the same sources with ./build.sh: one self-contained file, no runtime to install. Windows keeps build.ps1 and its behaviour.
+- Applications are found through Launch Services and checked by Apple code signature. The MCP listener must belong to a running, signature-verified Affinity process of the current user, and is checked again around every request.
+- macOS path rules: symbolic links, network volumes and resource-fork names are refused; /tmp, /var and /etc resolve to /private. Host paths match across composed and decomposed Unicode names.
+- Output is published with an atomic no-overwrite rename. The document lock covers all terminal windows of the user. Finder's .DS_Store and ._ files no longer count as unexpected batch results.
+- A host that stalls in the middle of a reply is now cut off at the session time budget on macOS too.
+- All five suites also run on macOS, plus a new macOS suite. All fixed operations were accepted once on a live macOS Affinity 3.3.4 with a disposable synthetic document.
+- Text replacement now works on the real host: the closing paragraph mark is accepted in the story range, and one style split by writing system is accepted after an edit. This shared fix has not been run on Windows.
+- Affinity's own lock file beside a saved copy no longer makes save-copy fail on macOS.
+
 ## v1.1.0 — Render output / 渲染输出
 
 - New doc render: Affinity renders one spread and the CLI writes the JPEG into a new folder, by default in the Windows Pictures folder. Needs an approved plan, but no Affinity file permission.
